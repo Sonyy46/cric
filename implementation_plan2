@@ -1,0 +1,70 @@
+# Implementation Plan — Phase 2: Firebase + Cloud Firestore Integration
+
+We will connect the Flutter application to Cloud Firestore using real-time snapshots (`snapshots()`), replacing `MockMatchRepository` with `FirestoreMatchRepository` while preserving the exact UI layer and models established in Phase 1.
+
+## User Review Required
+
+> [!IMPORTANT]
+> - **No CricAPI or Cloud Functions** will be introduced in Phase 2.
+> - Data stream flow will be: `Firestore snapshots() -> FirestoreMatchRepository -> Riverpod matchStateProvider -> UI`.
+> - `MockMatchRepository` will be preserved for offline/testing fallback.
+> - A dev-only seed mechanism `FirestoreSeedService.seedMockMatches()` will populate the `matches` collection in Firestore if empty.
+
+---
+
+## Proposed Changes
+
+### Dependencies & Configuration
+
+#### [MODIFY] [pubspec.yaml](file:///c:/Users/Surender/cric/pubspec.yaml)
+- Add official Firebase dependencies:
+  - `firebase_core: ^3.10.0`
+  - `cloud_firestore: ^5.6.0`
+
+#### [NEW] [firebase_options.dart](file:///c:/Users/Surender/cric/lib/firebase_options.dart)
+- Default Firebase configuration options for Web, Android, and iOS to support smooth local/demo execution.
+
+#### [NEW] [firestore.rules](file:///c:/Users/Surender/cric/firestore.rules)
+- Firestore Security Rules:
+  - Public read access for match data (`allow read: if true;`)
+  - Deny public client write access (`allow write: if false;`) — ensuring future Cloud Functions remain the single source of score updates.
+
+---
+
+### Data & Services Layer
+
+#### [NEW] [firestore_match_repository.dart](file:///c:/Users/Surender/cric/lib/repositories/firestore_match_repository.dart)
+- Implements `MatchRepository`:
+  - `Stream<List<MatchModel>> watchMatches()` listening to `FirebaseFirestore.instance.collection('matches').snapshots()`.
+  - Maps Firestore document fields (`matchId`, `seriesId`, `seriesName`, `status`, `team1`, `team2`, `team1Score`, `team1Overs`, `team2Score`, `team2Overs`, `venue`, `updatedAt`) cleanly into `MatchModel`.
+  - Handles missing/null fields and document parsing errors gracefully without crashing the app.
+  - `Future<MatchModel?> getMatchById(String matchId)` fetching single document by ID.
+
+#### [NEW] [firestore_seed_service.dart](file:///c:/Users/Surender/cric/lib/services/firebase/firestore_seed_service.dart)
+- Development utility to seed initial mock matches into the `matches` collection if Firestore is empty.
+
+---
+
+### State Management & App Entry Point
+
+#### [MODIFY] [match_provider.dart](file:///c:/Users/Surender/cric/lib/providers/match_provider.dart)
+- Update `matchRepositoryProvider` to return `FirestoreMatchRepository()`.
+- Keep `MockMatchRepository()` available as a fallback in case Firebase is uninitialized or in test mode.
+
+#### [MODIFY] [main.dart](file:///c:/Users/Surender/cric/lib/main.dart)
+- Initialize `Firebase.initializeApp()` in `main()` with robust try/catch fallback to ensure offline/mock dev compatibility.
+
+---
+
+## Verification Plan
+
+### Automated Verification
+- Run `flutter pub get` to resolve Firebase packages.
+- Run `flutter analyze` to ensure zero compilation or null-safety errors.
+- Run `flutter test` to verify unit and widget tests pass.
+
+### Manual Realtime Verification
+- Launch the application on Web / Dev server.
+- Verify matches are streamed live from Firestore.
+- Seed initial matches via `FirestoreSeedService`.
+- Verify filters (All / Live / Upcoming / Completed) and match details navigation function seamlessly without UI modifications.
