@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/local_team.dart';
 import '../providers/local_team_provider.dart';
+import '../providers/firebase_roster_provider.dart';
 
 const rosterInputDecoration = InputDecoration(border: OutlineInputBorder());
 
 String _errorMessage(Object error) => error is RosterException
-  ? error.message : 'Could not save to local storage. Please try again.';
+  ? error.message : 'Could not save the changes. Check your connection and try again.';
 
 class TeamFormScreen extends ConsumerStatefulWidget {
-  const TeamFormScreen({super.key, this.team});
+  const TeamFormScreen({super.key, this.team, this.ownerUid});
   final LocalTeam? team;
+  final String? ownerUid;
 
   @override
   ConsumerState<TeamFormScreen> createState() => _TeamFormScreenState();
@@ -34,7 +36,7 @@ class _TeamFormScreenState extends ConsumerState<TeamFormScreen> {
     if (_saving || !_form.currentState!.validate()) return;
     setState(() { _saving = true; _error = null; });
     try {
-      final repo = ref.read(localTeamRepositoryProvider);
+      final repo = ref.read(rosterRepositoryProvider(widget.ownerUid));
       final team = widget.team;
       String id;
       if (team == null) {
@@ -50,7 +52,11 @@ class _TeamFormScreenState extends ConsumerState<TeamFormScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    if (widget.ownerUid != null && ref.watch(firebaseRosterUserProvider).valueOrNull?.uid != widget.ownerUid) {
+      return const CloudSessionExpiredScreen();
+    }
+    return Scaffold(
     appBar: AppBar(title: Text(widget.team == null ? 'Create team' : 'Edit team')),
     body: SafeArea(child: Center(child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 600),
@@ -85,11 +91,13 @@ class _TeamFormScreenState extends ConsumerState<TeamFormScreen> {
       )),
     ))),
   );
+  }
 }
 
 class PlayerFormScreen extends ConsumerStatefulWidget {
-  const PlayerFormScreen({super.key, required this.team, this.player});
+  const PlayerFormScreen({super.key, required this.team, this.player, this.ownerUid});
   final LocalTeam team;
+  final String? ownerUid;
   final LocalPlayer? player;
 
   @override
@@ -118,7 +126,7 @@ class _PlayerFormScreenState extends ConsumerState<PlayerFormScreen> {
     if (_saving || !_form.currentState!.validate()) return;
     setState(() { _saving = true; _error = null; });
     try {
-      await ref.read(localTeamRepositoryProvider).savePlayer(
+      await ref.read(rosterRepositoryProvider(widget.ownerUid)).savePlayer(
         widget.team.id, playerId: widget.player?.id, name: _name.text,
         role: _role, jersey: int.tryParse(_jersey.text.trim()),
         battingStyle: _batting, bowlingStyle: _bowling, isCaptain: _captain,
@@ -131,6 +139,9 @@ class _PlayerFormScreenState extends ConsumerState<PlayerFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.ownerUid != null && ref.watch(firebaseRosterUserProvider).valueOrNull?.uid != widget.ownerUid) {
+      return const CloudSessionExpiredScreen();
+    }
     final oldCaptain = widget.team.players.where((p) => p.isCaptain && p.id != widget.player?.id).firstOrNull;
     return Scaffold(
       appBar: AppBar(title: Text(widget.player == null ? 'Add player' : 'Edit player')),
@@ -200,4 +211,23 @@ class _PlayerFormScreenState extends ConsumerState<PlayerFormScreen> {
       ))),
     );
   }
+}
+
+class CloudSessionExpiredScreen extends StatelessWidget {
+  const CloudSessionExpiredScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Cloud account')),
+    body: SafeArea(child: Center(child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.lock_outline, size: 40),
+        const SizedBox(height: 16),
+        const Text('Sign in again to access cloud teams.', textAlign: TextAlign.center),
+        const SizedBox(height: 16),
+        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Go back')),
+      ]),
+    ))),
+  );
 }

@@ -6,7 +6,7 @@ import '../../core/utils/date_formatter.dart';
 import '../../core/utils/match_browser.dart';
 import '../../providers/match_provider.dart';
 import '../../widgets/cric_ui.dart';
-import '../../features/local_cricket/screens/local_cricket_screen.dart';
+import '../../features/local_cricket/screens/cloud_account_screen.dart';
 import '../calendar/match_calendar_screen.dart';
 
 class DashboardScreen extends ConsumerWidget {

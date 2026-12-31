@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cric_app/features/local_cricket/data/local_team_repository.dart';
 import 'package:cric_app/features/local_cricket/models/local_team.dart';
 import 'package:cric_app/features/local_cricket/providers/local_team_provider.dart';
+import 'package:cric_app/features/local_cricket/providers/firebase_roster_provider.dart';
 import 'package:cric_app/features/local_cricket/screens/local_cricket_screen.dart';
 import 'package:cric_app/providers/match_provider.dart';
 import 'package:cric_app/repositories/mock_match_repository.dart';
@@ -20,6 +21,7 @@ void main() {
       overrides: [
         matchRepositoryProvider.overrideWithValue(MockMatchRepository()),
         localTeamRepositoryProvider.overrideWithValue(repo),
+        firebaseConfigurationAvailableProvider.overrideWithValue(false),
       ],
       child: const MaterialApp(home: HomeScreen()),
     ));

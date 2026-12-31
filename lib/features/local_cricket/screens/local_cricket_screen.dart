@@ -5,13 +5,12 @@ import '../../../widgets/cric_ui.dart';
 import '../models/local_team.dart';
 import '../providers/local_team_provider.dart';
 import 'roster_forms.dart';
-
-void openLocalCricket(BuildContext context) {
-  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LocalCricketScreen()));
-}
+import '../providers/firebase_roster_provider.dart';
 
 class LocalCricketScreen extends ConsumerStatefulWidget {
-  const LocalCricketScreen({super.key});
+  const LocalCricketScreen({super.key, this.ownerUid, this.onCloudAccount});
+  final String? ownerUid;
+  final VoidCallback? onCloudAccount;
 
   @override
   ConsumerState<LocalCricketScreen> createState() => _LocalCricketScreenState();
@@ -21,25 +20,31 @@ class _LocalCricketScreenState extends ConsumerState<LocalCricketScreen> {
   String _search = '';
 
   void _openTeam(String id) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LocalTeamScreen(teamId: id)));
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LocalTeamScreen(teamId: id, ownerUid: widget.ownerUid)));
   }
 
   Future<void> _createTeam() async {
     final id = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const TeamFormScreen()),
+      MaterialPageRoute(builder: (_) => TeamFormScreen(ownerUid: widget.ownerUid)),
     );
     if (mounted && id != null) _openTeam(id);
   }
 
   @override
   Widget build(BuildContext context) {
-    final teams = ref.watch(localTeamsProvider);
+    if (widget.ownerUid != null && ref.watch(firebaseRosterUserProvider).valueOrNull?.uid != widget.ownerUid) {
+      return const CloudSessionExpiredScreen();
+    }
+    final teamsProvider = rosterTeamsProvider(widget.ownerUid);
+    final teams = ref.watch(teamsProvider);
     final colors = AppColors.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Local cricket')),
+      appBar: AppBar(title: Text(widget.ownerUid == null ? 'Local cricket' : 'Cloud teams'),
+        actions: [if (widget.onCloudAccount != null) IconButton(
+          icon: const Icon(Icons.cloud_outlined), tooltip: 'Cloud account', onPressed: widget.onCloudAccount)]),
       body: SafeArea(child: teams.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => _StorageError(onRetry: () => ref.invalidate(localTeamsProvider)),
+        error: (_, _) => _StorageError(cloud: widget.ownerUid != null, onRetry: () => ref.invalidate(teamsProvider)),
         data: (allTeams) {
           final query = _search.trim().toLowerCase();
           final visible = allTeams.where((t) => t.name.toLowerCase().contains(query) ||
@@ -53,7 +58,7 @@ class _LocalCricketScreenState extends ConsumerState<LocalCricketScreen> {
                   CircleAvatar(backgroundColor: colors.surfaceLight,
                     child: Icon(Icons.sports_cricket, color: colors.primary)),
                   const SizedBox(width: 12),
-                  const Expanded(child: Text('Your local teams', style: TextStyle(
+                  Expanded(child: Text(widget.ownerUid == null ? 'Your local teams' : 'Your cloud teams', style: const TextStyle(
                     fontWeight: FontWeight.w800, fontSize: 22))),
                 ]),
                 const SizedBox(height: 14),
@@ -94,9 +99,9 @@ class _LocalCricketScreenState extends ConsumerState<LocalCricketScreen> {
                 )),
               const SizedBox(height: 12),
               Row(children: [
-                Icon(Icons.storage_outlined, size: 16, color: colors.textMuted),
+                Icon(widget.ownerUid == null ? Icons.storage_outlined : Icons.cloud_done_outlined, size: 16, color: colors.textMuted),
                 const SizedBox(width: 8),
-                Expanded(child: Text('Teams are saved on this device.',
+                Expanded(child: Text(widget.ownerUid == null ? 'Teams are saved on this device.' : 'Teams sync to your Firebase account. Editing requires an internet connection.',
                   style: TextStyle(color: colors.textMuted, fontSize: 12))),
               ]),
             ]),
@@ -108,8 +113,9 @@ class _LocalCricketScreenState extends ConsumerState<LocalCricketScreen> {
 }
 
 class LocalTeamScreen extends ConsumerStatefulWidget {
-  const LocalTeamScreen({super.key, required this.teamId});
+  const LocalTeamScreen({super.key, required this.teamId, this.ownerUid});
   final String teamId;
+  final String? ownerUid;
 
   @override
   ConsumerState<LocalTeamScreen> createState() => _LocalTeamScreenState();
@@ -121,13 +127,13 @@ class _LocalTeamScreenState extends ConsumerState<LocalTeamScreen> {
 
   Future<void> _editTeam(LocalTeam team) async {
     await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => TeamFormScreen(team: team)),
+      MaterialPageRoute(builder: (_) => TeamFormScreen(team: team, ownerUid: widget.ownerUid)),
     );
   }
 
   Future<void> _editPlayer(LocalTeam team, [LocalPlayer? player]) async {
     await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => PlayerFormScreen(team: team, player: player)),
+      MaterialPageRoute(builder: (_) => PlayerFormScreen(team: team, player: player, ownerUid: widget.ownerUid)),
     );
   }
 
@@ -142,11 +148,11 @@ class _LocalTeamScreenState extends ConsumerState<LocalTeamScreen> {
 
   Future<void> _deleteTeam(LocalTeam team) async {
     if (_mutating) return;
-    if (!await _confirm('Delete ${team.name}?', 'This removes the team and all its players from this device.')) return;
+    if (!await _confirm('Delete ${team.name}?', widget.ownerUid == null ? 'This removes the team and all its players from this device.' : 'This removes the team and all its players from your cloud account.')) return;
     if (!mounted) return;
     setState(() => _mutating = true);
     try {
-      await ref.read(localTeamRepositoryProvider).deleteTeam(team.id);
+      await ref.read(rosterRepositoryProvider(widget.ownerUid)).deleteTeam(team.id);
       if (mounted) Navigator.pop(context);
     } catch (error) {
       if (mounted) {
@@ -162,7 +168,7 @@ class _LocalTeamScreenState extends ConsumerState<LocalTeamScreen> {
     if (!mounted) return;
     setState(() => _mutating = true);
     try {
-      await ref.read(localTeamRepositoryProvider).deletePlayer(team.id, player.id);
+      await ref.read(rosterRepositoryProvider(widget.ownerUid)).deletePlayer(team.id, player.id);
     } catch (error) {
       if (mounted) _showError(error);
     } finally {
@@ -171,7 +177,7 @@ class _LocalTeamScreenState extends ConsumerState<LocalTeamScreen> {
   }
 
   void _showError(Object error) => ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(error is RosterException ? error.message : 'Could not update local storage. Try again.')),
+    SnackBar(content: Text(error is RosterException ? error.message : 'Could not update the team. Check your connection and try again.')),
   );
 
   void _playerActions(LocalTeam team, LocalPlayer player) async {
@@ -196,7 +202,11 @@ class _LocalTeamScreenState extends ConsumerState<LocalTeamScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(localTeamsProvider);
+    if (widget.ownerUid != null && ref.watch(firebaseRosterUserProvider).valueOrNull?.uid != widget.ownerUid) {
+      return const CloudSessionExpiredScreen();
+    }
+    final teamsProvider = rosterTeamsProvider(widget.ownerUid);
+    final state = ref.watch(teamsProvider);
     final team = state.valueOrNull?.where((team) => team.id == widget.teamId).firstOrNull;
     final colors = AppColors.of(context);
     return Scaffold(
@@ -219,7 +229,7 @@ class _LocalTeamScreenState extends ConsumerState<LocalTeamScreen> {
       ),
       body: SafeArea(child: state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => _StorageError(onRetry: () => ref.invalidate(localTeamsProvider)),
+        error: (_, _) => _StorageError(cloud: widget.ownerUid != null, onRetry: () => ref.invalidate(teamsProvider)),
         data: (teams) {
           if (team == null) {
             return Center(child: Text(_mutating ? 'Removing team…' : 'Team not found'));
@@ -360,13 +370,14 @@ class _RosterTile extends StatelessWidget {
 }
 
 class _StorageError extends StatelessWidget {
-  const _StorageError({required this.onRetry});
+  const _StorageError({required this.onRetry, required this.cloud});
+  final bool cloud;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) => Center(child: Padding(
     padding: const EdgeInsets.all(18),
-    child: EmptyPanel(icon: Icons.storage_outlined, title: 'Local storage unavailable',
-      message: 'Your teams could not be loaded. Please retry.', action: 'Try again', onAction: onRetry),
+    child: EmptyPanel(icon: Icons.storage_outlined, title: cloud ? 'Cloud teams unavailable' : 'Local storage unavailable',
+      message: cloud ? 'Check your connection, sign-in and Firestore rules, then retry.' : 'Your teams could not be loaded. Please retry.', action: 'Try again', onAction: onRetry),
   ));
 }

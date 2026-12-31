@@ -43,6 +43,34 @@ Open **Home → Local cricket → Create team**. Save a team name and short code
 
 Teams and players are stored independently of professional matches in a Sembast database (IndexedDB on web, application-support file on native platforms). The feature works offline and does not call CricketData or require Firebase. Data stays on this device/browser origin; to retain saved teams across web sessions, run `flutter run -d web-server --web-port=8080` (add the live-data Dart define if needed), then open `http://localhost:8080` in your regular browser profile. Flutter's automatically launched debug Chrome may use a temporary browser profile. Clearing site data or uninstalling the app can remove it. Match setup, lineups and manual scoring are a future phase.
 
+## Connect Firebase for cloud teams
+
+The checked-in `lib/firebase_options.dart` is a **demo placeholder**, not a connected backend. Device-only teams and the professional score feed still work without Firebase. To activate cloud mode for Web and Android:
+
+1. Create or select a dedicated project in the [Firebase console](https://console.firebase.google.com/). Enable Authentication → Sign-in method → Email/Password. Create a Cloud Firestore database (production mode).
+2. From the repo folder in PowerShell, install/configure the official tools:
+
+   ```powershell
+   npm install -g firebase-tools
+   firebase login
+   dart pub global activate flutterfire_cli
+   flutter pub get
+   dart pub global run flutterfire_cli:flutterfire configure --project=YOUR_PROJECT_ID --platforms=web,android
+   ```
+
+3. Deploy the repository's owner-only rules to the **dedicated CricLive project**:
+
+   ```powershell
+   firebase deploy --only firestore:rules --project YOUR_PROJECT_ID
+   ```
+
+   Do not deploy this ruleset over an unrelated existing app's rules. It denies all other collections. Keep any service-account keys out of this repository. Firebase client configuration identifies the project; security depends on authentication and rules, not hiding that client configuration.
+4. Rebuild the app. Home → Local cricket opens the account screen when real options are configured. Create an account or sign in; enter the same account on another device to access its teams. Keep authentication and Firestore rules enabled.
+
+Cloud teams live at `users/{uid}/teams/{teamId}` (one document containing a roster of up to 100 players). `users/{uid}/teamNames/{nameKey}` stores unique normalized-name reservations. All roster mutations use transactions to preserve concurrent edits and team-name/captain constraints. The same screens display real-time Firestore snapshots, not periodically polled scores. Transactions require connectivity; the device database remains independently available for offline edits.
+
+Use **Copy device teams to cloud** after sign-in to copy existing Sembast teams and stable player IDs. This is explicit and non-destructive: copies already present or with a conflicting name are skipped, and local teams are not removed. Device edits after copying are not synchronized automatically. Sign-out and password reset are provided. Match creation, public sharing and manual ball-by-ball scoring are not yet implemented.
+
 ## Test
 
 ```sh

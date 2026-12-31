@@ -1,18 +1,60 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Matches Collection
-    // Read: Open to all clients (Flutter app UI)
-    // Write: Strictly restricted to server/admin (Cloud Functions only)
-    match /matches/{matchId} {
-      allow read: if true;
-      allow write: if false;
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function teamPath(uid, teamId) {
+      return /databases/$(database)/documents/users/$(uid)/teams/$(teamId);
+    }
+    function namePath(uid, nameKey) {
+      return /databases/$(database)/documents/users/$(uid)/teamNames/$(nameKey);
+    }
+    function validNameKey(key) {
+      return key is string && key.size() > 0 && key.size() <= 400
+        && key.matches('^[A-Za-z0-9_-]+$');
+    }
+    function validTeam(teamId, data) {
+      return data.keys().hasAll(['id', 'name', 'shortName', 'players', 'nameKey'])
+        && data.keys().hasOnly(['id', 'name', 'shortName', 'players', 'nameKey'])
+        && data.id == teamId
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 60
+        && data.shortName is string && data.shortName.matches('^[A-Z0-9]{2,6}$')
+        && data.players is list && data.players.size() <= 100
+        && validNameKey(data.nameKey);
+    }
+    function reservedFor(uid, teamId, key) {
+      return getAfter(namePath(uid, key)).data.teamId == teamId;
+    }
+    function validReservation(uid, key) {
+      let data = request.resource.data;
+      return validNameKey(key) && data.keys().hasOnly(['teamId'])
+        && data.teamId is string && data.teamId.size() > 0 && data.teamId.size() <= 128
+        && getAfter(teamPath(uid, data.teamId)).data.nameKey == key;
     }
 
-    // Default deny for all other collections
-    match /{document=**} {
-      allow read, write: if false;
+    // Teams are private until an explicit match-sharing feature is implemented.
+    match /users/{uid}/teams/{teamId} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && validTeam(teamId, request.resource.data)
+        && reservedFor(uid, teamId, request.resource.data.nameKey);
+      allow update: if isOwner(uid) && validTeam(teamId, request.resource.data)
+        && reservedFor(uid, teamId, request.resource.data.nameKey)
+        && (resource.data.nameKey == request.resource.data.nameKey
+          || !existsAfter(namePath(uid, resource.data.nameKey)));
+      allow delete: if isOwner(uid) && !existsAfter(namePath(uid, resource.data.nameKey));
     }
+
+    match /users/{uid}/teamNames/{key} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && validReservation(uid, key);
+      // Reservations are immutable; rename atomically deletes and creates them.
+      allow update: if false;
+      allow delete: if isOwner(uid)
+        && (!existsAfter(teamPath(uid, resource.data.teamId))
+          || getAfter(teamPath(uid, resource.data.teamId)).data.nameKey != key);
+    }
+
+    // All unlisted documents remain denied by default.
   }
 }

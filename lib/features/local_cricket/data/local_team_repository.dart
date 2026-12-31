@@ -1,9 +1,10 @@
 import 'dart:math';
 import 'package:sembast/sembast.dart';
 import '../models/local_team.dart';
+import 'team_repository.dart';
 
 /// One record per team, including its roster. All mutations are transactional.
-class LocalTeamRepository {
+class LocalTeamRepository implements TeamRepository {
   LocalTeamRepository(this._open);
   final Future<Database> Function() _open;
   Future<Database>? _database;
@@ -25,6 +26,7 @@ class LocalTeamRepository {
     }
   }
 
+  @override
   Stream<List<LocalTeam>> watchTeams() async* {
     final db = await _db;
     yield* _store.query().onSnapshots(db).map((records) {
@@ -53,13 +55,9 @@ class LocalTeamRepository {
     }
   }
 
-  void _checkDetails(String name, String shortName) {
-    final error = validateRosterName(name, 'team name') ?? validateShortName(shortName);
-    if (error != null) throw RosterException(error);
-  }
-
+  @override
   Future<LocalTeam> createTeam(String name, String shortName) async {
-    _checkDetails(name, shortName);
+    RosterRules.checkTeam(name, shortName);
     final team = LocalTeam(id: _newId(), name: name.trim(),
       shortName: shortName.trim().toUpperCase());
     final db = await _db;
@@ -70,8 +68,9 @@ class LocalTeamRepository {
     return team;
   }
 
+  @override
   Future<void> updateTeam(String id, String name, String shortName) async {
-    _checkDetails(name, shortName);
+    RosterRules.checkTeam(name, shortName);
     final db = await _db;
     await db.transaction((txn) async {
       final team = await _requireTeam(txn, id);
@@ -81,6 +80,7 @@ class LocalTeamRepository {
     });
   }
 
+  @override
   Future<void> deleteTeam(String id) async {
     final db = await _db;
     await db.transaction((txn) async {
@@ -89,6 +89,7 @@ class LocalTeamRepository {
     });
   }
 
+  @override
   Future<void> savePlayer(String teamId, {
     String? playerId,
     required String name,
@@ -106,37 +107,17 @@ class LocalTeamRepository {
     final db = await _db;
     await db.transaction((txn) async {
       final team = await _requireTeam(txn, teamId);
-      if (playerId != null && !team.players.any((p) => p.id == playerId)) {
-        throw const RosterException('This player no longer exists.');
-      }
-      final otherPlayers = team.players.where((p) => p.id != player.id);
-      if (otherPlayers.any((p) => p.name.toLowerCase() == player.name.toLowerCase())) {
-        throw const RosterException('A player with this name already exists in this team.');
-      }
-      if (jersey != null && otherPlayers.any((p) => p.jersey == jersey)) {
-        throw const RosterException('This jersey number is already in use.');
-      }
-      // Assigning a captain transfers the role from the previous captain.
-      LocalPlayer clearCaptain(LocalPlayer p) => isCaptain && p.isCaptain
-        ? p.withCaptain(false) : p;
-      final roster = [
-        for (final p in team.players)
-          if (p.id == player.id) player else clearCaptain(p),
-        if (playerId == null) player,
-      ];
-      await _store.record(teamId).put(txn, team.withPlayers(roster).toJson());
+      final updated = RosterRules.savePlayer(team, player, editing: playerId != null);
+      await _store.record(teamId).put(txn, updated.toJson());
     });
   }
 
+  @override
   Future<void> deletePlayer(String teamId, String playerId) async {
     final db = await _db;
     await db.transaction((txn) async {
       final team = await _requireTeam(txn, teamId);
-      if (!team.players.any((p) => p.id == playerId)) {
-        throw const RosterException('This player no longer exists.');
-      }
-      await _store.record(teamId).put(txn,
-        team.withPlayers(team.players.where((p) => p.id != playerId)).toJson());
+      await _store.record(teamId).put(txn, RosterRules.deletePlayer(team, playerId).toJson());
     });
   }
 }
