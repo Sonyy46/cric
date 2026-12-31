@@ -22,11 +22,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Install Flutter stable
+      - name: Install Flutter 3.50.4
         uses: actions/checkout@v4
         with:
           repository: flutter/flutter
-          ref: stable
+          ref: refs/tags/3.50.4
           path: .flutter-sdk
           persist-credentials: false
       - name: Add Flutter to PATH
