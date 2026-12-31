@@ -14,10 +14,17 @@ class ContentPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return Container(width: double.infinity, padding: padding,
-      decoration: BoxDecoration(color: colors.cardBg,
-        borderRadius: BorderRadius.circular(20), border: Border.all(color: colors.border)),
-      child: child);
+    return Material(
+      color: colors.cardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: colors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(width: double.infinity, child: Padding(
+        padding: padding, child: child,
+      )),
+    );
   }
 }
 
