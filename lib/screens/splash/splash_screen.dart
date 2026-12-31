@@ -64,8 +64,9 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       body: Stack(
         children: [
           // Subtle background glow
@@ -77,7 +78,7 @@ class _SplashScreenState extends State<SplashScreen>
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withOpacity(0.05),
+                    color: colors.primary.withOpacity(0.05),
                     blurRadius: 80,
                     spreadRadius: 20,
                   ),
@@ -99,24 +100,24 @@ class _SplashScreenState extends State<SplashScreen>
                     Container(
                       padding: const EdgeInsets.all(22),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: colors.surface,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: AppColors.primary.withOpacity(0.4),
+                          color: colors.primary.withOpacity(0.4),
                           width: 2,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.primary.withOpacity(0.2),
+                            color: colors.primary.withOpacity(0.2),
                             blurRadius: 20,
                             spreadRadius: 4,
                           ),
                         ],
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.sports_cricket,
                         size: 54,
-                        color: AppColors.primary,
+                        color: colors.primary,
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -125,7 +126,7 @@ class _SplashScreenState extends State<SplashScreen>
                     Text(
                       'CRICLIVE',
                       style: GoogleFonts.outfit(
-                        color: AppColors.textPrimary,
+                        color: colors.textPrimary,
                         fontSize: 32,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 2.5,
@@ -140,14 +141,14 @@ class _SplashScreenState extends State<SplashScreen>
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceLight,
+                        color: colors.surfaceLight,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: colors.border),
                       ),
                       child: Text(
                         'REALTIME CRICKET SCORES',
                         style: GoogleFonts.outfit(
-                          color: AppColors.primary,
+                          color: colors.primary,
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.2,
@@ -167,13 +168,13 @@ class _SplashScreenState extends State<SplashScreen>
             right: 0,
             child: Column(
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 28,
                   height: 28,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.5,
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      AppColors.primary,
+                      colors.primary,
                     ),
                   ),
                 ),
@@ -181,7 +182,7 @@ class _SplashScreenState extends State<SplashScreen>
                 Text(
                   'Loading live matches...',
                   style: GoogleFonts.outfit(
-                    color: AppColors.textMuted,
+                    color: colors.textMuted,
                     fontSize: 12,
                   ),
                 ),

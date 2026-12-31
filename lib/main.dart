@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/constants/app_colors.dart';
+import 'providers/theme_provider.dart';
 import 'screens/splash/splash_screen.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Run with DevicePreview enabled in Debug Mode
   runApp(
     DevicePreview(
       enabled: !kReleaseMode,
@@ -20,43 +20,55 @@ void main() async {
   );
 }
 
-class CricApp extends StatelessWidget {
+class CricApp extends ConsumerWidget {
   const CricApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeModeProvider);
     return MaterialApp(
       title: 'CricLive',
       debugShowCheckedModeBanner: false,
-
-      // DevicePreview configuration
       locale: DevicePreview.locale(context),
       builder: DevicePreview.appBuilder,
-
-      // Matte Black Dark Theme System
-      theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: AppColors.background,
-        canvasColor: AppColors.background,
-        cardColor: AppColors.cardBg,
-        dialogTheme: const DialogThemeData(
-          backgroundColor: AppColors.surface,
-        ),
-        colorScheme: const ColorScheme.dark(
-          primary: AppColors.primary,
-          secondary: AppColors.accent,
-          surface: AppColors.surface,
-          error: AppColors.liveRed,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: AppColors.surface,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-        ),
-        textTheme: GoogleFonts.outfitTextTheme(ThemeData.dark().textTheme),
-      ),
-
-      // App initial screen is SplashScreen
+      theme: _buildTheme(Brightness.light, AppColors.light),
+      darkTheme: _buildTheme(Brightness.dark, AppColors.dark),
+      themeMode: themeMode,
       home: const SplashScreen(),
+    );
+  }
+
+  ThemeData _buildTheme(Brightness brightness, AppColors colors) {
+    final base = ThemeData(
+      brightness: brightness,
+      useMaterial3: true,
+    );
+    return base.copyWith(
+      scaffoldBackgroundColor: colors.background,
+      canvasColor: colors.background,
+      cardColor: colors.cardBg,
+      dialogTheme: DialogThemeData(backgroundColor: colors.surface),
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: colors.primary,
+        brightness: brightness,
+      ).copyWith(
+        primary: colors.primary,
+        onPrimary: colors.onPrimary,
+        secondary: colors.accent,
+        onSecondary: colors.onAccent,
+        surface: colors.surface,
+        onSurface: colors.textPrimary,
+        error: colors.liveRed,
+        onError: colors.onLive,
+        outline: colors.border,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: colors.surface,
+        foregroundColor: colors.textPrimary,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      textTheme: GoogleFonts.outfitTextTheme(base.textTheme),
     );
   }
 }

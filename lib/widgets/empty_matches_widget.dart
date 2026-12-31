@@ -14,6 +14,7 @@ class EmptyMatchesWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32.0),
@@ -23,13 +24,13 @@ class EmptyMatchesWidget extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: AppColors.surfaceLight.withOpacity(0.3),
+              color: colors.surfaceLight.withOpacity(0.3),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.sports_cricket,
               size: 48,
-              color: AppColors.textMuted,
+              color: colors.textMuted,
             ),
           ),
           const SizedBox(height: 16),
@@ -37,7 +38,7 @@ class EmptyMatchesWidget extends StatelessWidget {
             message,
             textAlign: TextAlign.center,
             style: GoogleFonts.outfit(
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
               fontSize: 16,
               fontWeight: FontWeight.w600,
             ),
@@ -47,7 +48,7 @@ class EmptyMatchesWidget extends StatelessWidget {
             'Check back later or switch filter tab',
             textAlign: TextAlign.center,
             style: GoogleFonts.outfit(
-              color: AppColors.textMuted,
+              color: colors.textMuted,
               fontSize: 13,
             ),
           ),
@@ -56,8 +57,8 @@ class EmptyMatchesWidget extends StatelessWidget {
             ElevatedButton.icon(
               onPressed: onRefresh,
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: Colors.white,
+                backgroundColor: colors.accent,
+                foregroundColor: colors.onAccent,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

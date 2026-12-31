@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
 import '../../models/match_model.dart';
 import '../../providers/match_provider.dart';
+import '../../providers/theme_provider.dart';
 import '../../widgets/empty_matches_widget.dart';
 import '../../widgets/live_badge.dart';
 import '../../widgets/tournament_section.dart';
@@ -14,39 +15,45 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AppColors.of(context);
     final matchState = ref.watch(matchStateProvider);
+    final themeMode = ref.watch(themeModeProvider);
     final groupedMatches = matchState.groupedByTournament;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: colors.surface,
         elevation: 0,
         title: Row(
           children: [
-            const Icon(Icons.sports_cricket, color: AppColors.primary, size: 24),
+            Icon(Icons.sports_cricket, color: colors.primary, size: 24),
             const SizedBox(width: 8),
-            Text(
-              'CRICKET LIVE',
-              style: GoogleFonts.outfit(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.2,
-                fontSize: 20,
+            Expanded(
+              child: Text(
+                'CRICKET LIVE',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.outfit(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.2,
+                  fontSize: 20,
+                ),
               ),
             ),
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: AppColors.accent.withOpacity(0.2),
+                color: colors.accent.withOpacity(0.2),
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: AppColors.accent.withOpacity(0.5)),
+                border: Border.all(color: colors.accent.withOpacity(0.5)),
               ),
               child: Text(
                 'MOCK DATA',
                 style: GoogleFonts.outfit(
-                  color: AppColors.accent,
+                  color: colors.accent,
                   fontSize: 9,
                   fontWeight: FontWeight.w800,
                 ),
@@ -55,8 +62,36 @@ class HomeScreen extends ConsumerWidget {
           ],
         ),
         actions: [
+          PopupMenuButton<ThemeMode>(
+            tooltip: 'Change theme',
+            icon: Icon(
+              Theme.of(context).brightness == Brightness.dark
+                  ? Icons.dark_mode_outlined
+                  : Icons.light_mode_outlined,
+              color: colors.textSecondary,
+            ),
+            initialValue: themeMode,
+            onSelected: ref.read(themeModeProvider.notifier).setMode,
+            itemBuilder: (context) => [
+              CheckedPopupMenuItem(
+                value: ThemeMode.light,
+                checked: themeMode == ThemeMode.light,
+                child: const Text('Light'),
+              ),
+              CheckedPopupMenuItem(
+                value: ThemeMode.dark,
+                checked: themeMode == ThemeMode.dark,
+                child: const Text('Dark'),
+              ),
+              CheckedPopupMenuItem(
+                value: ThemeMode.system,
+                checked: themeMode == ThemeMode.system,
+                child: const Text('System default'),
+              ),
+            ],
+          ),
           IconButton(
-            icon: const Icon(Icons.refresh, color: AppColors.textSecondary),
+            icon: Icon(Icons.refresh, color: colors.textSecondary),
             tooltip: 'Reload Matches',
             onPressed: () => ref.read(matchStateProvider.notifier).refresh(),
           ),
@@ -70,8 +105,8 @@ class HomeScreen extends ConsumerWidget {
           // Main Match List Area
           Expanded(
             child: RefreshIndicator(
-              color: AppColors.primary,
-              backgroundColor: AppColors.surface,
+              color: colors.primary,
+              backgroundColor: colors.surface,
               onRefresh: () => ref.read(matchStateProvider.notifier).refresh(),
               child: _buildContent(context, ref, matchState, groupedMatches),
             ),
@@ -83,9 +118,10 @@ class HomeScreen extends ConsumerWidget {
 
   Widget _buildFilterBar(
       BuildContext context, WidgetRef ref, MatchFilter currentFilter) {
+    final colors = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      color: AppColors.surface,
+      color: colors.surface,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -105,8 +141,8 @@ class HomeScreen extends ConsumerWidget {
                       filter.label,
                       style: GoogleFonts.outfit(
                         color: isSelected
-                            ? Colors.white
-                            : AppColors.textSecondary,
+                            ? colors.onAccent
+                            : colors.textSecondary,
                         fontWeight:
                             isSelected ? FontWeight.bold : FontWeight.w500,
                         fontSize: 13,
@@ -115,12 +151,12 @@ class HomeScreen extends ConsumerWidget {
                   ],
                 ),
                 selected: isSelected,
-                selectedColor: AppColors.accent,
-                backgroundColor: AppColors.surfaceLight,
+                selectedColor: colors.accent,
+                backgroundColor: colors.surfaceLight,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
                   side: BorderSide(
-                    color: isSelected ? AppColors.accent : AppColors.border,
+                    color: isSelected ? colors.accent : colors.border,
                   ),
                 ),
                 showCheckmark: false,
@@ -143,9 +179,10 @@ class HomeScreen extends ConsumerWidget {
     MatchState state,
     Map<String, List<MatchModel>> groupedMatches,
   ) {
+    final colors = AppColors.of(context);
     if (state.isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      return Center(
+        child: CircularProgressIndicator(color: colors.primary),
       );
     }
 

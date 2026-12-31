@@ -41,12 +41,13 @@ class _LiveBadgeState extends State<LiveBadge>
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.liveRed.withOpacity(0.15),
+        color: colors.liveRed.withOpacity(0.15),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.liveRed.withOpacity(0.4), width: 1),
+        border: Border.all(color: colors.liveRed.withOpacity(0.4), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -57,12 +58,12 @@ class _LiveBadgeState extends State<LiveBadge>
               child: Container(
                 width: 7,
                 height: 7,
-                decoration: const BoxDecoration(
-                  color: AppColors.liveRed,
+                decoration: BoxDecoration(
+                  color: colors.liveRed,
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.liveRed,
+                      color: colors.liveRed,
                       blurRadius: 4,
                       spreadRadius: 1,
                     ),
@@ -74,8 +75,8 @@ class _LiveBadgeState extends State<LiveBadge>
             Container(
               width: 7,
               height: 7,
-              decoration: const BoxDecoration(
-                color: AppColors.liveRed,
+              decoration: BoxDecoration(
+                color: colors.liveRed,
                 shape: BoxShape.circle,
               ),
             ),
@@ -83,7 +84,7 @@ class _LiveBadgeState extends State<LiveBadge>
           Text(
             widget.text,
             style: GoogleFonts.outfit(
-              color: AppColors.liveRed,
+              color: colors.liveRed,
               fontWeight: FontWeight.w800,
               fontSize: 11,
               letterSpacing: 0.8,

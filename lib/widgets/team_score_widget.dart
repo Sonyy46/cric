@@ -19,6 +19,7 @@ class TeamScoreWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final hasScore = score != null && score!.isNotEmpty;
 
     return Padding(
@@ -32,8 +33,8 @@ class TeamScoreWidget extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: isBatting
-                    ? [AppColors.accent, AppColors.primary]
-                    : [AppColors.surfaceLight, AppColors.border],
+                    ? [colors.accent, colors.primary]
+                    : [colors.surfaceLight, colors.border],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -41,7 +42,7 @@ class TeamScoreWidget extends StatelessWidget {
               boxShadow: isBatting
                   ? [
                       BoxShadow(
-                        color: AppColors.primary.withOpacity(0.3),
+                        color: colors.primary.withOpacity(0.3),
                         blurRadius: 6,
                         spreadRadius: 1,
                       )
@@ -53,7 +54,7 @@ class TeamScoreWidget extends StatelessWidget {
                 team.shortName.substring(
                     0, team.shortName.length > 3 ? 3 : team.shortName.length),
                 style: GoogleFonts.outfit(
-                  color: Colors.white,
+                  color: isBatting ? colors.onPrimary : colors.textPrimary,
                   fontWeight: FontWeight.bold,
                   fontSize: 11,
                 ),
@@ -73,8 +74,8 @@ class TeamScoreWidget extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.outfit(
                       color: isBatting
-                          ? AppColors.textPrimary
-                          : AppColors.textSecondary,
+                          ? colors.textPrimary
+                          : colors.textSecondary,
                       fontWeight:
                           isBatting ? FontWeight.w700 : FontWeight.w500,
                       fontSize: 15,
@@ -86,8 +87,8 @@ class TeamScoreWidget extends StatelessWidget {
                   Container(
                     width: 6,
                     height: 6,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
+                    decoration: BoxDecoration(
+                      color: colors.primary,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -95,7 +96,7 @@ class TeamScoreWidget extends StatelessWidget {
                   Text(
                     'batting',
                     style: GoogleFonts.outfit(
-                      color: AppColors.primary,
+                      color: colors.primary,
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
@@ -111,8 +112,8 @@ class TeamScoreWidget extends StatelessWidget {
               score!,
               style: GoogleFonts.outfit(
                 color: isBatting
-                    ? AppColors.textPrimary
-                    : AppColors.textSecondary,
+                    ? colors.textPrimary
+                    : colors.textSecondary,
                 fontWeight: isBatting ? FontWeight.bold : FontWeight.w600,
                 fontSize: 16,
               ),
@@ -122,7 +123,7 @@ class TeamScoreWidget extends StatelessWidget {
               Text(
                 '($overs)',
                 style: GoogleFonts.outfit(
-                  color: AppColors.textMuted,
+                  color: colors.textMuted,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                 ),
@@ -132,7 +133,7 @@ class TeamScoreWidget extends StatelessWidget {
             Text(
               'Yet to bat',
               style: GoogleFonts.outfit(
-                color: AppColors.textMuted,
+                color: colors.textMuted,
                 fontSize: 13,
                 fontStyle: FontStyle.italic,
               ),

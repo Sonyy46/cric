@@ -1,30 +1,102 @@
 import 'package:flutter/material.dart';
 
+/// Shared semantic palette. Widgets choose the palette from their current theme.
+@immutable
 class AppColors {
-  // Matte Black Background & Surface System
-  static const Color background = Color(0xFF0D0D0D); // True Matte Black
-  static const Color surface = Color(0xFF141414); // Deep Matte Black Surface
-  static const Color surfaceLight = Color(0xFF222222); // Subtle Dark Gray
-  static const Color cardBg = Color(0xFF181818); // Elevated Matte Dark Card
+  const AppColors({
+    required this.background,
+    required this.surface,
+    required this.surfaceLight,
+    required this.cardBg,
+    required this.primary,
+    required this.primaryDark,
+    required this.accent,
+    required this.liveRed,
+    required this.liveGlow,
+    required this.completedGray,
+    required this.upcomingAmber,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
+    required this.border,
+    required this.chipUnselected,
+    required this.chipSelected,
+    required this.onPrimary,
+    required this.onAccent,
+    required this.onLive,
+    required this.shadow,
+  });
 
-  // Accent & Brand Colors
-  static const Color primary = Color(0xFF00E676); // Emerald Cricket Accent
-  static const Color primaryDark = Color(0xFF00C853);
-  static const Color accent = Color(0xFF0284C7); // Electric Sky Blue
+  final Color background;
+  final Color surface;
+  final Color surfaceLight;
+  final Color cardBg;
+  final Color primary;
+  final Color primaryDark;
+  final Color accent;
+  final Color liveRed;
+  final Color liveGlow;
+  final Color completedGray;
+  final Color upcomingAmber;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
+  final Color border;
+  final Color chipUnselected;
+  final Color chipSelected;
+  final Color onPrimary;
+  final Color onAccent;
+  final Color onLive;
+  final Color shadow;
 
-  // Status Colors
-  static const Color liveRed = Color(0xFFFF1744); // Electric Live Red
-  static const Color liveGlow = Color(0x66FF1744);
-  static const Color completedGray = Color(0xFF71717A);
-  static const Color upcomingAmber = Color(0xFFFFB300);
+  static const dark = AppColors(
+    background: Color(0xFF0D0D0D),
+    surface: Color(0xFF141414),
+    surfaceLight: Color(0xFF222222),
+    cardBg: Color(0xFF181818),
+    primary: Color(0xFF00E676),
+    primaryDark: Color(0xFF00C853),
+    accent: Color(0xFF38A4DF),
+    liveRed: Color(0xFFFF4767),
+    liveGlow: Color(0x66FF4767),
+    completedGray: Color(0xFFA1A1AA),
+    upcomingAmber: Color(0xFFFFB300),
+    textPrimary: Color(0xFFFAFAFA),
+    textSecondary: Color(0xFFA1A1AA),
+    textMuted: Color(0xFF92929D),
+    border: Color(0xFF27272A),
+    chipUnselected: Color(0xFF27272A),
+    chipSelected: Color(0xFF38A4DF),
+    onPrimary: Color(0xFF07130C),
+    onAccent: Color(0xFF061B29),
+    onLive: Color(0xFF24040A),
+    shadow: Color(0x4D000000),
+  );
 
-  // Text Colors
-  static const Color textPrimary = Color(0xFFFAFAFA);
-  static const Color textSecondary = Color(0xFFA1A1AA);
-  static const Color textMuted = Color(0xFF71717A);
+  static const light = AppColors(
+    background: Color(0xFFF3F6F5),
+    surface: Color(0xFFFFFFFF),
+    surfaceLight: Color(0xFFE7EFEB),
+    cardBg: Color(0xFFFFFFFF),
+    primary: Color(0xFF087A44),
+    primaryDark: Color(0xFF075F37),
+    accent: Color(0xFF0369A1),
+    liveRed: Color(0xFFB91C3C),
+    liveGlow: Color(0x33B91C3C),
+    completedGray: Color(0xFF52525B),
+    upcomingAmber: Color(0xFF925500),
+    textPrimary: Color(0xFF17251E),
+    textSecondary: Color(0xFF374A40),
+    textMuted: Color(0xFF53635B),
+    border: Color(0xFFD7E0DA),
+    chipUnselected: Color(0xFFE7EFEB),
+    chipSelected: Color(0xFF0369A1),
+    onPrimary: Color(0xFFFFFFFF),
+    onAccent: Color(0xFFFFFFFF),
+    onLive: Color(0xFFFFFFFF),
+    shadow: Color(0x14000000),
+  );
 
-  // Borders & Chips
-  static const Color border = Color(0xFF27272A);
-  static const Color chipUnselected = Color(0xFF27272A);
-  static const Color chipSelected = Color(0xFF0284C7);
+  static AppColors of(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? dark : light;
 }

@@ -18,6 +18,7 @@ class TournamentSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -30,7 +31,7 @@ class TournamentSection extends StatelessWidget {
                 width: 4,
                 height: 18,
                 decoration: BoxDecoration(
-                  color: AppColors.accent,
+                  color: colors.accent,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -39,7 +40,7 @@ class TournamentSection extends StatelessWidget {
                 child: Text(
                   tournamentName.toUpperCase(),
                   style: GoogleFonts.outfit(
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
                     letterSpacing: 1.0,
@@ -49,13 +50,13 @@ class TournamentSection extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceLight,
+                  color: colors.surfaceLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   '${matches.length} ${matches.length == 1 ? 'match' : 'matches'}',
                   style: GoogleFonts.outfit(
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
