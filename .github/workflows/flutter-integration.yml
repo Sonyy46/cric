@@ -38,4 +38,4 @@ jobs:
       - name: Analyze Flutter source
         run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
       - name: Test cricket repository, preferences and navigation
-        run: flutter test test/cricket_http_repository_test.dart test/theme_provider_test.dart test/match_provider_api_test.dart test/match_browser_test.dart test/preferences_test.dart test/navigation_test.dart
+        run: flutter test test/cricket_http_repository_test.dart test/theme_provider_test.dart test/match_provider_api_test.dart test/match_browser_test.dart test/preferences_test.dart test/navigation_test.dart test/match_catalog_test.dart test/catalog_navigation_test.dart

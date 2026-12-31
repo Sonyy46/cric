@@ -4,9 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/date_formatter.dart';
+import '../../core/utils/match_catalog.dart';
 import '../../models/match_model.dart';
 import '../../providers/favourites_provider.dart';
 import '../../providers/match_provider.dart';
+import '../../providers/match_history_provider.dart';
+import '../explore/catalog_details_screen.dart';
+import '../../widgets/catalog_widgets.dart';
 import '../../widgets/cric_ui.dart';
 import '../../widgets/match_card.dart';
 
@@ -83,7 +87,9 @@ class _MatchDetailsScreenState extends ConsumerState<MatchDetailsScreen> {
     final colors = AppColors.of(context);
     final current = state.matches.where((m) => m.matchId == widget.matchId).firstOrNull;
     if (current != null) _lastSeen = current;
-    final match = current ?? _lastSeen ?? widget.initialMatch;
+    final catalog = ref.watch(matchCatalogProvider);
+    final archived = catalog.where((m) => m.matchId == widget.matchId).firstOrNull;
+    final match = current ?? archived ?? _lastSeen ?? widget.initialMatch;
     if (match == null) return Scaffold(appBar: AppBar(title: const Text('Match details')),
       body: Center(child: Padding(padding: const EdgeInsets.all(16), child:
         EmptyPanel(icon: Icons.sports_cricket, title: 'Match unavailable',
@@ -129,6 +135,16 @@ class _MatchDetailsScreenState extends ConsumerState<MatchDetailsScreen> {
                 child: Text(ball, style: const TextStyle(fontWeight: FontWeight.w800)));
             }).toList())),
           ],
+          const SectionTitle('Explore teams'),
+          ContentPanel(padding: EdgeInsets.zero, child: Column(children: [
+            for (final team in [match.team1, match.team2]) ListTile(
+              leading: TeamAvatar(team: team),
+              title: Text(team.name),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => TeamProfileScreen(team: team))),
+            ),
+          ])),
           const SizedBox(height: 16),
           OutlinedButton.icon(onPressed: () => _copy(match), icon: const Icon(Icons.copy_rounded),
             label: const Text('Copy match summary')),
@@ -145,7 +161,15 @@ class _MatchDetailsScreenState extends ConsumerState<MatchDetailsScreen> {
         ] else ...[
           const SectionTitle('Match information'),
           ContentPanel(child: Column(children: [
-            _InfoRow(icon: Icons.emoji_events_outlined, title: 'Series', value: match.seriesName),
+            _InfoRow(icon: Icons.emoji_events_outlined, title: 'Series', value:
+              hasSeriesName(match.seriesName) ? match.seriesName : 'Series name unavailable'),
+            if (seriesKey(match) != 'unclassified')
+              Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+                icon: const Icon(Icons.emoji_events_outlined),
+                label: const Text('View tournament'),
+                onPressed: () => openTournament(context, SeriesGroup(seriesKey(match),
+                  catalog.where((m) => seriesKey(m) == seriesKey(match)))))),
+
             _InfoRow(icon: Icons.sports_cricket_outlined, title: 'Format', value: match.matchType ?? 'Not available'),
             _InfoRow(icon: Icons.location_on_outlined, title: 'Venue', value: match.venue ?? 'Not available'),
             _InfoRow(icon: Icons.calendar_today_outlined, title: 'Date & time', value: DateFormatter.formatMatchTime(match.matchDate)),

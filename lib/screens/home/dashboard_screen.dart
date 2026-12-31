@@ -7,6 +7,7 @@ import '../../core/utils/match_browser.dart';
 import '../../models/match_model.dart';
 import '../../providers/match_provider.dart';
 import '../../widgets/cric_ui.dart';
+import '../calendar/match_calendar_screen.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key, required this.onBrowse, required this.onExplore});
@@ -28,7 +29,12 @@ class DashboardScreen extends ConsumerWidget {
     final formats = availableFormats(state.matches);
     return MatchPageList(children: [
       const SizedBox(height: 2),
-      Text('Match centre', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800, color: colors.textPrimary)),
+      Row(children: [
+        Expanded(child: Text('Match centre', style: TextStyle(fontSize: 29,
+          fontWeight: FontWeight.w800, color: colors.textPrimary))),
+        IconButton.filledTonal(tooltip: 'Match calendar', icon: const Icon(Icons.calendar_month_outlined),
+          onPressed: () => openMatchCalendar(context)),
+      ]),
       const SizedBox(height: 4),
       Text(updated.isEmpty ? 'Follow the action, fixtures and results' :
         '${state.matches.length} available matches · $updated',

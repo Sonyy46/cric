@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../providers/favourites_provider.dart';
 import '../../providers/match_provider.dart';
+import '../../providers/match_history_provider.dart';
 import '../../widgets/cric_ui.dart';
 
 class FavouritesScreen extends ConsumerWidget {
@@ -13,7 +14,7 @@ class FavouritesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final saved = ref.watch(favouritesProvider);
     final state = ref.watch(matchStateProvider);
-    final matches = state.matches.where((m) => saved.contains(m.matchId)).toList();
+    final matches = ref.watch(matchCatalogProvider).where((m) => saved.contains(m.matchId)).toList();
     final unavailable = saved.length - matches.length;
     final colors = AppColors.of(context);
     return MatchPageList(children: [

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../providers/match_provider.dart';
+import '../../providers/match_history_provider.dart';
 import '../matches/matches_screen.dart';
 import '../explore/explore_screen.dart';
 import '../favourites/favourites_screen.dart';
@@ -29,6 +30,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final colors = AppColors.of(context);
     final loading = ref.watch(matchStateProvider.select((s) => s.isLoading));
     final mock = ref.watch(isMockDataProvider);
+    // Keep the completed-match archive subscribed even before Explore opens.
+    ref.watch(matchHistoryProvider);
     const titles = ['CRICKET LIVE', 'Matches', 'Explore', 'Favourites', 'Settings'];
     return Scaffold(
       appBar: AppBar(

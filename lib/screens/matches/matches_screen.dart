@@ -6,6 +6,7 @@ import '../../core/utils/match_browser.dart';
 import '../../models/match_model.dart';
 import '../../providers/match_provider.dart';
 import '../../widgets/cric_ui.dart';
+import '../calendar/match_calendar_screen.dart';
 
 class MatchesScreen extends ConsumerStatefulWidget {
   const MatchesScreen({super.key});
@@ -66,6 +67,12 @@ class MatchesScreenState extends ConsumerState<MatchesScreen> {
         IconButton.filledTonal(tooltip: 'Filters and sort', onPressed: () => _openFilters(state.matches),
           icon: const Icon(Icons.tune_rounded)),
       ]),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () => openMatchCalendar(context),
+        icon: const Icon(Icons.calendar_month_outlined),
+        label: const Text('Match calendar'),
+      ),
       const SizedBox(height: 12),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,

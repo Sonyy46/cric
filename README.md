@@ -29,7 +29,13 @@ flutter run -d chrome --dart-define=CRICKET_API_BASE_URL=http://127.0.0.1:8787
 
 For the Android emulator, use `http://10.0.2.2:8787` instead. For a real Android phone connected over USB, enable USB debugging, run `adb reverse tcp:8787 tcp:8787`, and use `http://127.0.0.1:8787`. Local HTTP is allowed only in debug Android builds; use HTTPS for production.
 
-The home screen labels the data **API DATA** in real-data mode. The proxy retrieves one page of up to 25 current matches; some series names, detailed scorecards, and recent balls may not be available from this endpoint. No invented live data is shown.
+The proxy retrieves one page of up to 25 current matches; some series names, detailed scorecards, and recent balls may not be available. No invented live data is shown.
+
+## Explore, calendar and match history
+
+The Explore tab includes team profiles, tournament groups (grouped by provider series ID), and match formats. The match calendar is available from Home and Matches and shows known fixture dates in the device's local timezone. Series without a provider name use a descriptive team-pair label or an unnamed-series label; matches without an identifiable series are marked unclassified.
+
+The app keeps up to 300 previously observed completed matches in local storage for team history, tournament browsing, saved matches and the calendar. It does not backfill a complete historical database. Demo and live-data archives are separate. All features reuse the current match feed and do not introduce any additional CricketData endpoints or quota usage.
 
 ## Test
 
