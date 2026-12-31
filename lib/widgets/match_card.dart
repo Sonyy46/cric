@@ -18,20 +18,21 @@ class MatchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: AppColors.cardBg,
+        color: colors.cardBg,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: match.isLive
-              ? AppColors.liveRed.withOpacity(0.3)
-              : AppColors.border,
+              ? colors.liveRed.withOpacity(0.3)
+              : colors.border,
           width: match.isLive ? 1.5 : 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: colors.shadow,
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -52,47 +53,49 @@ class MatchCard extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        if (match.matchType != null) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceLight,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              match.matchType!,
-                              style: GoogleFonts.outfit(
-                                color: AppColors.textSecondary,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          if (match.matchType != null) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: colors.surfaceLight,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                match.matchType!,
+                                style: GoogleFonts.outfit(
+                                  color: colors.textSecondary,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
+                            const SizedBox(width: 8),
+                          ],
+                          if (match.venue != null)
+                            Flexible(
+                              child: Text(
+                                match.venue!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.outfit(
+                                  color: colors.textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
                         ],
-                        if (match.venue != null)
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 160),
-                            child: Text(
-                              match.venue!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.outfit(
-                                color: AppColors.textMuted,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
-                    _buildStatusWidget(match),
+                    const SizedBox(width: 8),
+                    _buildStatusWidget(context, match),
                   ],
                 ),
                 const SizedBox(height: 12),
-                const Divider(color: AppColors.border, height: 1),
+                Divider(color: colors.border, height: 1),
                 const SizedBox(height: 12),
 
                 // Team 1 Score
@@ -123,16 +126,16 @@ class MatchCard extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: match.isLive
-                          ? AppColors.primary.withOpacity(0.08)
-                          : AppColors.surfaceLight.withOpacity(0.5),
+                          ? colors.primary.withOpacity(0.08)
+                          : colors.surfaceLight.withOpacity(0.5),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       match.statusNote!,
                       style: GoogleFonts.outfit(
                         color: match.isLive
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
+                            ? colors.primary
+                            : colors.textSecondary,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -147,20 +150,21 @@ class MatchCard extends StatelessWidget {
     );
   }
 
-  Widget _buildStatusWidget(MatchModel match) {
+  Widget _buildStatusWidget(BuildContext context, MatchModel match) {
+    final colors = AppColors.of(context);
     if (match.isLive) {
       return const LiveBadge();
     } else if (match.isCompleted) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color: AppColors.completedGray.withOpacity(0.2),
+          color: colors.completedGray.withOpacity(0.2),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
           'COMPLETED',
           style: GoogleFonts.outfit(
-            color: AppColors.completedGray,
+            color: colors.completedGray,
             fontSize: 10,
             fontWeight: FontWeight.w700,
           ),
@@ -170,13 +174,13 @@ class MatchCard extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color: AppColors.upcomingAmber.withOpacity(0.2),
+          color: colors.upcomingAmber.withOpacity(0.2),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
           DateFormatter.formatShortTime(match.matchDate),
           style: GoogleFonts.outfit(
-            color: AppColors.upcomingAmber,
+            color: colors.upcomingAmber,
             fontSize: 10,
             fontWeight: FontWeight.w700,
           ),

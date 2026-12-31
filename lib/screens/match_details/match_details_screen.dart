@@ -19,6 +19,7 @@ class MatchDetailsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AppColors.of(context);
     final matchState = ref.watch(matchStateProvider);
     final match = matchState.matches.firstWhere(
       (m) => m.matchId == matchId,
@@ -33,18 +34,18 @@ class MatchDetailsScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: colors.surface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           match.seriesName,
           style: GoogleFonts.outfit(
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
             fontSize: 16,
             fontWeight: FontWeight.bold,
           ),
@@ -56,20 +57,23 @@ class MatchDetailsScreen extends ConsumerWidget {
             // Phase 1 Mock Data Warning Banner
             Container(
               width: double.infinity,
-              color: AppColors.accent.withOpacity(0.15),
+              color: colors.accent.withOpacity(0.15),
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.info_outline,
-                      color: AppColors.accent, size: 16),
+                  Icon(Icons.info_outline,
+                      color: colors.accent, size: 16),
                   const SizedBox(width: 6),
-                  Text(
-                    'PHASE 1 DEMO MODE — Mock Cricket Scorecard',
-                    style: GoogleFonts.outfit(
-                      color: AppColors.accent,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      'PHASE 1 DEMO MODE — Mock Cricket Scorecard',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.outfit(
+                        color: colors.accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -82,19 +86,19 @@ class MatchDetailsScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Main Scorecard Header Card
-                  _buildMainScorecardCard(match),
+                  _buildMainScorecardCard(context, match),
 
                   const SizedBox(height: 16),
 
                   // Recent Balls Tracker (if available)
                   if (match.recentBalls != null &&
                       match.recentBalls!.isNotEmpty)
-                    _buildRecentBallsCard(match.recentBalls!),
+                    _buildRecentBallsCard(context, match.recentBalls!),
 
                   const SizedBox(height: 16),
 
                   // Match Details Info Card (Venue, Format, Date)
-                  _buildMatchInfoCard(match),
+                  _buildMatchInfoCard(context, match),
                 ],
               ),
             ),
@@ -104,21 +108,22 @@ class MatchDetailsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildMainScorecardCard(MatchModel match) {
+  Widget _buildMainScorecardCard(BuildContext context, MatchModel match) {
+    final colors = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.cardBg,
+        color: colors.cardBg,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: match.isLive
-              ? AppColors.liveRed.withOpacity(0.4)
-              : AppColors.border,
+              ? colors.liveRed.withOpacity(0.4)
+              : colors.border,
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.3),
+            color: colors.shadow,
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -133,13 +138,13 @@ class MatchDetailsScreen extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceLight,
+                  color: colors.surfaceLight,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
                   match.matchType ?? 'CRICKET MATCH',
                   style: GoogleFonts.outfit(
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),
@@ -152,8 +157,8 @@ class MatchDetailsScreen extends ConsumerWidget {
                   match.status.name.toUpperCase(),
                   style: GoogleFonts.outfit(
                     color: match.isCompleted
-                        ? AppColors.completedGray
-                        : AppColors.upcomingAmber,
+                        ? colors.completedGray
+                        : colors.upcomingAmber,
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
                   ),
@@ -186,21 +191,21 @@ class MatchDetailsScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: match.isLive
-                    ? AppColors.primary.withOpacity(0.1)
-                    : AppColors.surfaceLight.withOpacity(0.5),
+                    ? colors.primary.withOpacity(0.1)
+                    : colors.surfaceLight.withOpacity(0.5),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: match.isLive
-                      ? AppColors.primary.withOpacity(0.3)
-                      : AppColors.border,
+                      ? colors.primary.withOpacity(0.3)
+                      : colors.border,
                 ),
               ),
               child: Text(
                 match.statusNote!,
                 style: GoogleFonts.outfit(
                   color: match.isLive
-                      ? AppColors.primary
-                      : AppColors.textSecondary,
+                      ? colors.primary
+                      : colors.textSecondary,
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
                 ),
@@ -212,14 +217,15 @@ class MatchDetailsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildRecentBallsCard(List<String> balls) {
+  Widget _buildRecentBallsCard(BuildContext context, List<String> balls) {
+    final colors = AppColors.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.cardBg,
+        color: colors.cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -227,36 +233,39 @@ class MatchDetailsScreen extends ConsumerWidget {
           Text(
             'RECENT OVER',
             style: GoogleFonts.outfit(
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.bold,
               letterSpacing: 0.8,
             ),
           ),
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: balls.map((ball) {
               final isWicket = ball == 'W';
               final isBoundary = ball == '4' || ball == '6';
               return Container(
-                margin: const EdgeInsets.only(right: 8),
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
                   color: isWicket
-                      ? AppColors.liveRed
+                      ? colors.liveRed
                       : (isBoundary
-                          ? AppColors.primary
-                          : AppColors.surfaceLight),
+                          ? colors.primary
+                          : colors.surfaceLight),
                   shape: BoxShape.circle,
                 ),
                 child: Center(
                   child: Text(
                     ball,
                     style: GoogleFonts.outfit(
-                      color: (isWicket || isBoundary)
-                          ? Colors.black
-                          : Colors.white,
+                      color: isWicket
+                          ? colors.onLive
+                          : isBoundary
+                              ? colors.onPrimary
+                              : colors.textPrimary,
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
                     ),
@@ -270,14 +279,15 @@ class MatchDetailsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildMatchInfoCard(MatchModel match) {
+  Widget _buildMatchInfoCard(BuildContext context, MatchModel match) {
+    final colors = AppColors.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.cardBg,
+        color: colors.cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -285,23 +295,24 @@ class MatchDetailsScreen extends ConsumerWidget {
           Text(
             'MATCH INFORMATION',
             style: GoogleFonts.outfit(
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.bold,
               letterSpacing: 0.8,
             ),
           ),
           const SizedBox(height: 12),
-          _buildInfoRow('Series', match.seriesName),
-          _buildInfoRow('Venue', match.venue ?? 'N/A'),
-          _buildInfoRow('Match Date', DateFormatter.formatMatchTime(match.matchDate)),
-          _buildInfoRow('Last Updated', DateFormatter.formatUpdatedAt(match.updatedAt)),
+          _buildInfoRow(context, 'Series', match.seriesName),
+          _buildInfoRow(context, 'Venue', match.venue ?? 'N/A'),
+          _buildInfoRow(context, 'Match Date', DateFormatter.formatMatchTime(match.matchDate)),
+          _buildInfoRow(context, 'Last Updated', DateFormatter.formatUpdatedAt(match.updatedAt)),
         ],
       ),
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
+  Widget _buildInfoRow(BuildContext context, String label, String value) {
+    final colors = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -312,7 +323,7 @@ class MatchDetailsScreen extends ConsumerWidget {
             child: Text(
               label,
               style: GoogleFonts.outfit(
-                color: AppColors.textMuted,
+                color: colors.textMuted,
                 fontSize: 13,
               ),
             ),
@@ -321,7 +332,7 @@ class MatchDetailsScreen extends ConsumerWidget {
             child: Text(
               value,
               style: GoogleFonts.outfit(
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
