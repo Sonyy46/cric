@@ -24,7 +24,8 @@ export function createCricketServer({ load, ttlMs } = {}) {
     }
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    if (req.method !== 'GET' || req.url !== '/matches') {
+    const pathname = (req.url ?? '').split('?', 1)[0];
+    if (req.method !== 'GET' || pathname !== '/matches') {
       res.writeHead(404).end(JSON.stringify({ error: 'Not found' }));
       return;
     }

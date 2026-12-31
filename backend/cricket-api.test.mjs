@@ -91,11 +91,13 @@ test('proxy serves sanitized matches and rejects non-local browser origins', asy
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const url = `http://127.0.0.1:${server.address().port}/matches`;
-  const response = await fetch(url, { headers: { Origin: 'http://localhost:3000' } });
+  const response = await fetch(url + '?utm_source=chatgpt.com', { headers: { Origin: 'http://localhost:3000' } });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:3000');
   const body = await response.json();
   assert.equal(body.data[0].matchId, 'match-demo');
   assert.equal(body.info, undefined);
+  assert.equal((await fetch(url)).status, 200);
+  assert.equal((await fetch(url.replace('/matches', '/invalid') + '?utm_source=chatgpt.com')).status, 404);
   assert.equal((await fetch(url, { headers: { Origin: 'https://example.com' } })).status, 403);
 });
