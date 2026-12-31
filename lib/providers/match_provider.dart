@@ -11,7 +11,8 @@ enum MatchFilter {
   all('All'),
   live('Live'),
   upcoming('Upcoming'),
-  completed('Completed');
+  completed('Completed'),
+  stale('Unverified');
 
   final String label;
   const MatchFilter(this.label);
@@ -40,6 +41,8 @@ class MatchState {
         return matches.where((m) => m.isUpcoming).toList();
       case MatchFilter.completed:
         return matches.where((m) => m.isCompleted).toList();
+      case MatchFilter.stale:
+        return matches.where((m) => m.isStale).toList();
     }
   }
 
@@ -94,13 +97,34 @@ final matchRepositoryProvider = Provider<MatchRepository>((ref) {
 class MatchNotifier extends Notifier<MatchState> {
   int _generation = 0;
 
+  List<MatchModel> _guard(List<MatchModel> matches, MatchRepository repository, {bool refreshFailed = false}) {
+    if (repository is! CricketHttpRepository) return matches;
+    final checkedAt = repository.now;
+    return matches.map((match) => match.withFreshness(checkedAt, refreshFailed: refreshFailed)).toList();
+  }
+
+  List<MatchModel> _preserveResults(List<MatchModel> incoming) {
+    final knownResults = {for (final match in state.matches) if (match.isCompleted) match.matchId: match};
+    return incoming.map((match) => match.isStale ? knownResults[match.matchId] ?? match : match).toList();
+  }
+
   @override
   MatchState build() {
     final repository = ref.watch(matchRepositoryProvider);
     final generation = ++_generation;
     StreamSubscription<List<MatchModel>>? subscription;
+    // Reclassify cached real matches even if no new response reaches the app.
+    // This timer only checks in-memory timestamps; it makes no network calls.
+    final timer = repository is CricketHttpRepository ? Timer.periodic(const Duration(minutes: 1), (_) {
+      if (generation != _generation) return;
+      final guarded = _guard(state.matches, repository);
+      if (guarded.asMap().entries.any((entry) => !identical(entry.value, state.matches[entry.key]))) {
+        state = state.copyWith(matches: guarded, error: state.error);
+      }
+    }) : null;
 
     ref.onDispose(() {
+      timer?.cancel();
       if (_generation == generation) _generation++;
       unawaited(subscription?.cancel());
     });
@@ -113,11 +137,12 @@ class MatchNotifier extends Notifier<MatchState> {
         subscription = repository.watchMatches().listen(
           (matches) {
             if (generation != _generation) return;
-            state = state.copyWith(matches: matches, isLoading: false, error: null);
+            state = state.copyWith(matches: _preserveResults(_guard(matches, repository)), isLoading: false, error: null);
           },
           onError: (Object error, StackTrace stackTrace) {
             if (generation != _generation) return;
             state = state.copyWith(
+              matches: _guard(state.matches, repository, refreshFailed: true),
               isLoading: false,
               error: 'Failed to load matches: $error',
             );
@@ -126,6 +151,7 @@ class MatchNotifier extends Notifier<MatchState> {
       } catch (error) {
         if (generation != _generation) return;
         state = state.copyWith(
+          matches: _guard(state.matches, repository, refreshFailed: true),
           isLoading: false,
           error: 'Failed to load matches: $error',
         );
@@ -137,14 +163,15 @@ class MatchNotifier extends Notifier<MatchState> {
   Future<void> fetchMatches() async {
     final generation = _generation;
     state = state.copyWith(isLoading: true, error: null);
+    final repository = ref.read(matchRepositoryProvider);
     try {
-      final repository = ref.read(matchRepositoryProvider);
       final matches = await repository.getMatches();
       if (generation != _generation) return;
-      state = state.copyWith(matches: matches, isLoading: false);
+      state = state.copyWith(matches: _preserveResults(_guard(matches, repository)), isLoading: false);
     } catch (error) {
       if (generation != _generation) return;
       state = state.copyWith(
+        matches: _guard(state.matches, repository, refreshFailed: true),
         isLoading: false,
         error: 'Failed to load matches: $error',
       );

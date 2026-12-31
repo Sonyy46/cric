@@ -177,7 +177,8 @@ class _MonthGrid extends StatelessWidget {
     final colors = AppColors.of(context);
     final label = DateFormat('yyyy-MM-dd').format(date);
     final hasLive = matches.any((m) => m.isLive);
-    final dotColor = hasLive ? colors.liveRed : active ? colors.onPrimary : colors.primary;
+    final dotColor = hasLive ? colors.liveRed : active ? colors.onPrimary :
+      matches.isNotEmpty && matches.every((m) => m.isStale) ? colors.upcomingAmber : colors.primary;
     return Padding(padding: const EdgeInsets.all(1),
       child: Semantics(
         selected: active, button: true,

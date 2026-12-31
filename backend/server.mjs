@@ -1,9 +1,9 @@
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
-import { createMatchCache, fetchCurrentMatches, safeCricketError } from './cricket-api.mjs';
+import { createMatchCache, fetchCurrentMatches, guardMatchFreshness, safeCricketError } from './cricket-api.mjs';
 
-export function createCricketServer({ load, ttlMs } = {}) {
-  const getMatches = createMatchCache({ load, ttlMs });
+export function createCricketServer({ load, ttlMs, now = Date.now } = {}) {
+  const getMatches = createMatchCache({ load, ttlMs, now });
   return createServer(async (req, res) => {
     // Only local development browser origins are accepted. A production
     // service should use HTTPS and its own configured origin/authorization.
@@ -33,7 +33,7 @@ export function createCricketServer({ load, ttlMs } = {}) {
       const snapshot = await getMatches();
       // Do not expose upstream headers, raw response, API quota, or key.
       res.writeHead(200).end(JSON.stringify({
-        data: snapshot.data,
+        data: snapshot.data.map((match) => guardMatchFreshness(match, now(), { refreshFailed: snapshot.stale })),
         fetchedAt: snapshot.fetchedAt,
         stale: snapshot.stale,
       }));

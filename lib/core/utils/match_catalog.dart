@@ -38,6 +38,7 @@ List<MatchModel> mergeCompletedMatches(
     final previous = entries[match.matchId];
     if (previous?.updatedAt != null && match.updatedAt != null &&
         match.updatedAt!.isBefore(previous!.updatedAt!)) continue;
+    if (match.isStale && previous?.isCompleted == true) continue;
     if (match.isCompleted) {
       // Preserve known tournament metadata if the current feed loses it.
       entries[match.matchId] = previous != null && !hasSeriesName(match.seriesName) &&
@@ -62,6 +63,7 @@ List<MatchModel> combineCatalog(
   for (final match in current) {
     if (match.matchId.isEmpty) continue;
     final previous = entries[match.matchId];
+    if (match.isStale && previous?.isCompleted == true) continue;
     entries[match.matchId] = previous != null && !hasSeriesName(match.seriesName) &&
         hasSeriesName(previous.seriesName) && seriesKey(previous) == seriesKey(match)
       ? match.copyWith(seriesName: previous.seriesName) : match;

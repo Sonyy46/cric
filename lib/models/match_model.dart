@@ -3,7 +3,8 @@ import 'team_model.dart';
 enum MatchStatus {
   live,
   upcoming,
-  completed;
+  completed,
+  stale;
 
   static MatchStatus fromString(String statusStr) {
     switch (statusStr.toLowerCase()) {
@@ -16,8 +17,11 @@ enum MatchStatus {
       case 'ended':
       case 'result':
         return MatchStatus.completed;
+      case 'stale':
+      case 'unverified':
+        return MatchStatus.stale;
       default:
-        return MatchStatus.upcoming;
+        return MatchStatus.stale;
     }
   }
 
@@ -38,6 +42,7 @@ class MatchModel {
   final String? team2Score;
   final String? team2Overs;
   final String? battingTeam; // 'team1', 'team2', or null
+  final String? statusReason; // freshness reason when status is stale
   final String? statusNote; // e.g. "MI need 5 runs in 16 balls"
   final String? venue;
   final DateTime? matchDate;
@@ -58,6 +63,7 @@ class MatchModel {
     this.team2Score,
     this.team2Overs,
     this.battingTeam,
+    this.statusReason,
     this.statusNote,
     this.venue,
     this.matchDate,
@@ -70,9 +76,48 @@ class MatchModel {
   bool get isLive => status == MatchStatus.live;
   bool get isCompleted => status == MatchStatus.completed;
   bool get isUpcoming => status == MatchStatus.upcoming;
+  bool get isStale => status == MatchStatus.stale;
+  String get displayStatusNote => isStale
+      ? (team1Score != null || team2Score != null ? 'Last reported score · match status unverified' : 'Match status unverified')
+      : statusNote?.trim().isNotEmpty == true ? statusNote!
+      : isUpcoming ? 'Scheduled match' : isLive ? 'Match in progress' : 'Match completed';
 
-  bool get isTeam1Batting => battingTeam == 'team1';
-  bool get isTeam2Batting => battingTeam == 'team2';
+  String? get freshnessExplanation => !isStale ? null : switch (statusReason) {
+    'past_expected_duration' => 'The scheduled match is older than expected for its format. The provider has not supplied a confirmed result.',
+    'missing_start' => 'The provider did not supply a reliable start time.',
+    'future_start' => 'The reported live status conflicts with its scheduled start time.',
+    'refresh_failed' => 'The score feed could not be refreshed. Live status cannot be confirmed.',
+    'old_snapshot' => 'The last successful score fetch is too old to confirm live play.',
+    _ => 'The match status could not be confirmed from the score provider.',
+  };
+
+  /// Real-score safety guard; mock samples are not reclassified by app state.
+  MatchModel withFreshness(DateTime now, {bool refreshFailed = false}) {
+    if (!isLive && !isUpcoming) return this;
+    final format = (matchType ?? '').toUpperCase().replaceAll(RegExp(r'[\\s_-]+'), '');
+    final limit = {'T10', 'T20', 'T20I', 'IT20', 'T100', 'HUNDRED', 'THEHUNDRED'}.contains(format)
+      ? const Duration(hours: 12)
+      : {'ODI', 'OD', 'ONEDAY', 'LISTA', '50OVER'}.contains(format)
+        ? const Duration(hours: 24) : const Duration(days: 6);
+    String? reason;
+    if (matchDate != null && now.difference(matchDate!).compareTo(limit) >= 0) {
+      reason = 'past_expected_duration';
+    } else if (isLive) {
+      if (matchDate == null) {
+        reason = 'missing_start';
+      } else if (matchDate!.isAfter(now.add(const Duration(minutes: 30)))) {
+        reason = 'future_start';
+      } else if (refreshFailed) {
+        reason = 'refresh_failed';
+      } else if (updatedAt == null || now.difference(updatedAt!).compareTo(const Duration(hours: 1)) >= 0) {
+        reason = 'old_snapshot';
+      }
+    }
+    return reason == null ? this : copyWith(status: MatchStatus.stale, statusReason: reason);
+  }
+
+  bool get isTeam1Batting => !isStale && battingTeam == 'team1';
+  bool get isTeam2Batting => !isStale && battingTeam == 'team2';
 
   factory MatchModel.fromJson(Map<String, dynamic> json) {
     return MatchModel(
@@ -87,6 +132,7 @@ class MatchModel {
       team2Score: json['team2Score'] as String?,
       team2Overs: json['team2Overs'] as String?,
       battingTeam: json['battingTeam'] as String?,
+      statusReason: json['statusReason'] as String?,
       statusNote: json['statusNote'] as String?,
       venue: json['venue'] as String?,
       matchDate: json['matchDate'] != null
@@ -116,6 +162,7 @@ class MatchModel {
       'team2Score': team2Score,
       'team2Overs': team2Overs,
       'battingTeam': battingTeam,
+      'statusReason': statusReason,
       'statusNote': statusNote,
       'venue': venue,
       'matchDate': matchDate?.toIso8601String(),
@@ -138,6 +185,7 @@ class MatchModel {
     String? team2Score,
     String? team2Overs,
     String? battingTeam,
+    String? statusReason,
     String? statusNote,
     String? venue,
     DateTime? matchDate,
@@ -158,6 +206,7 @@ class MatchModel {
       team2Score: team2Score ?? this.team2Score,
       team2Overs: team2Overs ?? this.team2Overs,
       battingTeam: battingTeam ?? this.battingTeam,
+      statusReason: statusReason ?? this.statusReason,
       statusNote: statusNote ?? this.statusNote,
       venue: venue ?? this.venue,
       matchDate: matchDate ?? this.matchDate,

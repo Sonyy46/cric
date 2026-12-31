@@ -15,11 +15,11 @@ class DateFormatter {
     if (dateTime == null) return '';
     final difference = DateTime.now().difference(dateTime);
     if (difference.inSeconds < 60) {
-      return 'Updated just now';
+      return 'Fetched just now';
     } else if (difference.inMinutes < 60) {
-      return 'Updated ${difference.inMinutes}m ago';
+      return 'Fetched ${difference.inMinutes}m ago';
     } else {
-      return 'Updated ${DateFormat('d MMM, h:mm a').format(dateTime.toLocal())}';
+      return 'Fetched ${DateFormat('d MMM, h:mm a').format(dateTime.toLocal())}';
     }
   }
 }

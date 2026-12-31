@@ -13,10 +13,13 @@ class CricketHttpRepository implements MatchRepository {
     required this.baseUrl,
     required http.Client client,
     this.pollInterval = const Duration(minutes: 20),
-  }) : _client = client;
+    DateTime Function()? now,
+  }) : _client = client, _now = now ?? DateTime.now;
 
   final String baseUrl;
   final http.Client _client;
+  final DateTime Function() _now;
+  DateTime get now => _now();
   final Duration pollInterval;
 
   Uri get _matchesUri {
@@ -68,13 +71,18 @@ class CricketHttpRepository implements MatchRepository {
         throw const FormatException();
       }
       final raw = json['data'] as List;
+      final checkedAt = now;
+      final fetchedAt = DateTime.tryParse(json['fetchedAt']?.toString() ?? '');
+      final refreshFailed = json['stale'] == true;
       return raw.map((entry) {
         if (entry is! Map<String, dynamic> ||
             entry['matchId'] is! String ||
             (entry['matchId'] as String).isEmpty) {
           throw const FormatException();
         }
-        return MatchModel.fromJson(entry);
+        final match = MatchModel.fromJson(entry);
+        return (match.updatedAt == null && fetchedAt != null ? match.copyWith(updatedAt: fetchedAt) : match)
+            .withFreshness(checkedAt, refreshFailed: refreshFailed);
       }).toList();
     } catch (_) {
       throw const FormatException('The cricket server returned invalid match data.');

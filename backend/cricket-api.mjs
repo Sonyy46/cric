@@ -54,7 +54,7 @@ function normalizeTeam(name, teamInfo) {
 function statusOf(match, scores) {
   const note = string(match.status);
   if (match.matchEnded === true ||
-      /\b(won by|won the|won \(|match tied|no result|abandoned|cancelled|canceled|drawn|match over|match completed)\b/i.test(note)) {
+      /\b(won by|won the match|match tied|no result|abandoned|cancelled|canceled|drawn|match over|match completed|match ended)\b/i.test(note)) {
     return 'completed';
   }
   if (match.matchStarted === false || /\b(not started|scheduled|starts at|starts on|yet to start)\b/i.test(note)) {
@@ -95,6 +95,39 @@ function gmtDate(value) {
   return Number.isNaN(date.valueOf()) ? undefined : date.toISOString();
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+
+// Conservative upper bounds from scheduled start, not guessed final scores.
+// Unknown and multi-day formats get six days of grace.
+export function matchDurationLimitMs(matchType) {
+  const type = string(matchType).toUpperCase().replace(/[\s_-]+/g, '');
+  if (/^(T10|T20|T20I|IT20|T100|HUNDRED|THEHUNDRED)$/.test(type)) return 12 * HOUR_MS;
+  if (/^(ODI|OD|ONEDAY|LISTA|50OVER)$/.test(type)) return 24 * HOUR_MS;
+  return 6 * 24 * HOUR_MS;
+}
+
+export const MAX_LIVE_SNAPSHOT_AGE_MS = 60 * 60 * 1000;
+
+// A fetch timestamp says when we checked the provider, not when play happened.
+// Apply this to freshly mapped records AND cached responses as time moves on.
+export function guardMatchFreshness(match, checkedAt, { refreshFailed = false } = {}) {
+  if (!['live', 'upcoming'].includes(match.status)) return match;
+  const now = new Date(checkedAt).valueOf();
+  const start = Date.parse(match.matchDate ?? '');
+  const fetched = Date.parse(match.updatedAt ?? '');
+  if (!Number.isFinite(now)) return match;
+  let reason;
+  if (Number.isFinite(start) && now - start >= matchDurationLimitMs(match.matchType)) {
+    reason = 'past_expected_duration';
+  } else if (match.status === 'live') {
+    if (!Number.isFinite(start)) reason = 'missing_start';
+    else if (start > now + 30 * 60 * 1000) reason = 'future_start';
+    else if (refreshFailed) reason = 'refresh_failed';
+    else if (!Number.isFinite(fetched) || now - fetched >= MAX_LIVE_SNAPSHOT_AGE_MS) reason = 'old_snapshot';
+  }
+  return reason ? { ...match, status: 'stale', statusReason: reason } : match;
+}
+
 export function normalizeMatch(match, fetchedAt) {
   if (!match || typeof match !== 'object') return null;
   const id = string(match.id);
@@ -107,7 +140,7 @@ export function normalizeMatch(match, fetchedAt) {
   const scores = Array.isArray(match.score) ? match.score : [];
   const score1 = scoreFor(team1, scores);
   const score2 = scoreFor(team2, scores);
-  return {
+  return guardMatchFreshness({
     matchId: id,
     seriesId: string(match.series_id) || string(match.seriesId) || 'current-matches',
     // The currentMatches feed often has only a series ID. Never use a match
@@ -127,7 +160,7 @@ export function normalizeMatch(match, fetchedAt) {
     matchType: string(match.matchType).toUpperCase() || undefined,
     // Batting side, target and recent balls are not provided reliably by
     // this endpoint. The UI omits them rather than inventing them.
-  };
+  }, fetchedAt);
 }
 
 export async function fetchCurrentMatches({

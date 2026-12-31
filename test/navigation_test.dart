@@ -9,7 +9,44 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+class _UnverifiedFeed extends MockMatchRepository {
+  @override
+  Future<List<MatchModel>> getMatches() async => [
+    MatchModel(matchId: 'old-odi', seriesId: 'series', seriesName: 'Current matches',
+      team1: const TeamModel(name: 'Sri Lanka Women', shortName: 'SLW'),
+      team2: const TeamModel(name: 'Australia Women', shortName: 'AUSW'),
+      status: MatchStatus.live, matchType: 'ODI', team1Score: '92/5', team1Overs: '21',
+      matchDate: DateTime.utc(2026, 12, 15, 4, 30),
+      updatedAt: DateTime.utc(2026, 12, 31, 6))
+      .withFreshness(DateTime.utc(2026, 12, 31, 6)),
+  ];
+  @override
+  Stream<List<MatchModel>> watchMatches() => Stream.fromFuture(getMatches());
+}
+
 void main() {
+  testWidgets('unverified innings are not listed as live or completed and expose their last score', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [matchRepositoryProvider.overrideWithValue(_UnverifiedFeed())],
+      child: const MaterialApp(home: HomeScreen()),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Matches').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Live').first);
+    await tester.pumpAndSettle();
+    expect(find.text('No confirmed live matches'), findsOneWidget);
+    await tester.tap(find.text('View unverified'));
+    await tester.pumpAndSettle();
+    expect(find.text('UNVERIFIED'), findsWidgets);
+    expect(find.text('92/5'), findsWidgets);
+    expect(find.text('LIVE'), findsNothing);
+    expect(find.text('RESULT'), findsNothing);
+    expect(find.text('Last reported score · match status unverified'), findsWidgets);
+  });
+
   testWidgets('bookmarks stay at the right edge across match formats and statuses', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));

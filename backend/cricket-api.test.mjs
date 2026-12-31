@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatchCache, fetchCurrentMatches, normalizeMatch, safeCricketError } from './cricket-api.mjs';
+import { createMatchCache, fetchCurrentMatches, normalizeMatch, guardMatchFreshness, safeCricketError } from './cricket-api.mjs';
 import { createCricketServer } from './server.mjs';
 
 const fetchedAt = '2026-12-31T06:00:00.000Z';
@@ -85,7 +85,7 @@ test('coalesces concurrent requests and returns cached scores when refresh fails
 });
 
 test('proxy serves sanitized matches and rejects non-local browser origins', async (t) => {
-  const server = createCricketServer({ load: async () => ({
+  const server = createCricketServer({ now: () => Date.parse(fetchedAt), load: async () => ({
     data: [normalizeMatch(sample, fetchedAt)], fetchedAt, info: { hitsToday: 2 },
   }) });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -122,4 +122,75 @@ test('safe diagnostics identify network, authentication and quota failures', asy
   assert.deepEqual(safeCricketError(new Error('private-secret')), {
     code: 'UNEXPECTED_ERROR', message: 'Unexpected cricket data processing error.',
   });
+});
+
+test('overdue ODI with an old innings snapshot becomes unverified, never a fabricated result', () => {
+  const match = normalizeMatch({
+    ...sample,
+    matchType: 'odi',
+    dateTimeGMT: '2026-12-15T04:30:00',
+    teams: ['Sri Lanka Women', 'Australia Women'],
+    score: [{ r: 92, w: 5, o: 21, inning: 'Sri Lanka Women Inning 1' }],
+    status: 'Match reduced to 45 overs due to rain - Australia Women opt to bowl',
+  }, fetchedAt);
+  assert.equal(match.status, 'stale');
+  assert.equal(match.statusReason, 'past_expected_duration');
+  assert.equal(match.team1Score, '92/5');
+  assert.equal(match.team2Score, undefined);
+  assert.equal(match.updatedAt, fetchedAt);
+});
+
+test('fresh limited overs and multi-day tests remain live; expired fixtures are unverified', () => {
+  const earlier = '2026-12-27T05:00:00';
+  assert.equal(normalizeMatch({ ...sample, matchType: 'test', dateTimeGMT: earlier }, fetchedAt).status, 'live');
+  assert.equal(normalizeMatch({ ...sample, matchType: 'odi', dateTimeGMT: earlier }, fetchedAt).status, 'stale');
+  assert.equal(normalizeMatch({ ...sample, matchType: 't20', dateTimeGMT: '2026-12-30T16:00:00' }, fetchedAt).status, 'stale');
+  assert.equal(normalizeMatch({ ...sample, dateTimeGMT: earlier, matchStarted: false, score: [], status: 'Scheduled' }, fetchedAt).status, 'stale');
+  assert.equal(normalizeMatch({ ...sample, dateTimeGMT: '2027-01-01T05:00:00', matchStarted: false, score: [], status: 'Scheduled' }, fetchedAt).status, 'upcoming');
+  assert.equal(normalizeMatch({ ...sample, dateTimeGMT: undefined }, fetchedAt).statusReason, 'missing_start');
+  assert.equal(normalizeMatch({ ...sample, dateTimeGMT: '2027-01-01T05:00:00' }, fetchedAt).statusReason, 'future_start');
+});
+
+test('confirmed result takes priority even if old, but winning a toss is not a match result', () => {
+  assert.equal(normalizeMatch({ ...sample, dateTimeGMT: '2026-12-15T04:30:00',
+    status: 'Australia won by 5 wickets', matchEnded: false }, fetchedAt).status, 'completed');
+  assert.equal(normalizeMatch({ ...sample, status: 'Australia won the toss and elected to bowl' }, fetchedAt).status, 'live');
+  assert.equal(guardMatchFreshness({ ...normalizeMatch(sample, fetchedAt), status: 'completed' }, fetchedAt, { refreshFailed: true }).status, 'completed');
+});
+
+test('proxy re-evaluates cached live status and does not spend another request', async (t) => {
+  let requests = 0;
+  let clock = Date.parse(fetchedAt);
+  const server = createCricketServer({ now: () => clock, ttlMs: 2 * 60 * 60 * 1000, load: async () => {
+    requests++;
+    return { data: [normalizeMatch(sample, fetchedAt)], fetchedAt };
+  } });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const url = `http://127.0.0.1:${server.address().port}/matches`;
+  assert.equal((await (await fetch(url)).json()).data[0].status, 'live');
+  clock += 60 * 60 * 1000;
+  const expired = (await (await fetch(url)).json()).data[0];
+  assert.equal(expired.status, 'stale');
+  assert.equal(expired.statusReason, 'old_snapshot');
+  assert.equal(requests, 1);
+});
+
+test('failed upstream refresh demotes cached live status without changing confirmed results', async (t) => {
+  let fail = false;
+  let clock = Date.parse(fetchedAt);
+  const server = createCricketServer({ now: () => clock, ttlMs: 100, load: async () => {
+    if (fail) throw new Error('offline');
+    return { data: [normalizeMatch(sample, fetchedAt), normalizeMatch({ ...sample, id: 'result', matchEnded: true }, fetchedAt)], fetchedAt };
+  } });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const url = `http://127.0.0.1:${server.address().port}/matches`;
+  await fetch(url);
+  fail = true;
+  clock += 101;
+  const cached = await (await fetch(url)).json();
+  assert.equal(cached.stale, true);
+  assert.equal(cached.data[0].statusReason, 'refresh_failed');
+  assert.equal(cached.data[1].status, 'completed');
 });

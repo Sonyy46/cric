@@ -31,7 +31,7 @@ For the Android emulator, use `http://10.0.2.2:8787` instead. For a real Android
 
 The proxy retrieves one page of up to 25 current matches; some series names, detailed scorecards, and recent balls may not be available. No invented live data is shown.
 
-## Explore, calendar and match history
+## Match freshness\n\nProvider live flags are not a guarantee that play is active. The proxy and Flutter check the scheduled start (UTC) and the age of the last successful fetch. T10/T20/Hundred matches expire after 12 hours, ODI/List A after 24 hours, and Test/unknown formats after six days. Live records without a trustworthy start time, with a start more than 30 minutes in the future, after a failed refresh, or with a fetch at least one hour old become **Unverified**. Overdue scheduled matches also become unverified. These conservative heuristics are not official results. The last known score remains visible under All and Unverified; live counts and completed results exclude it. Confirmed results are preserved. The app displays the fetch time rather than implying new play. No additional upstream API calls are introduced.\n\n## Explore, calendar and match history
 
 The Explore tab includes team profiles, tournament groups (grouped by provider series ID), and match formats. The match calendar is available from Home and Matches and shows known fixture dates in the device's local timezone. Series without a provider name use a descriptive team-pair label or an unnamed-series label; matches without an identifiable series are marked unclassified.
 

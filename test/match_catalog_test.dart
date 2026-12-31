@@ -67,6 +67,8 @@ void main() {
     expect(mergeCompletedMatches([first, second], [latest, current]).map((m) => m.matchId), ['b', 'a']);
     expect(mergeCompletedMatches([first, second], [latest], limit: 1).single.team1Score, '198/5');
     expect(mergeCompletedMatches([first], [first.copyWith(status: MatchStatus.live)]), isEmpty);
+    expect(mergeCompletedMatches([first], [first.copyWith(status: MatchStatus.stale)]).single.isCompleted, isTrue);
+    expect(combineCatalog([first], [first.copyWith(status: MatchStatus.stale)]).single.isCompleted, isTrue);
     expect(combineCatalog([first, second], [second.copyWith(status: MatchStatus.live), current]),
       hasLength(3));
     expect(combineCatalog([first, second], [second.copyWith(status: MatchStatus.live)])

@@ -94,9 +94,15 @@ class MatchesScreenState extends ConsumerState<MatchesScreen> {
       SectionTitle('${matches.length} ${matches.length == 1 ? 'match' : 'matches'}',
         action: 'Reset', onAction: () => showStatus(MatchFilter.all)),
       if (matches.isEmpty && !state.isLoading && state.error == null)
-        EmptyPanel(icon: Icons.search_off_rounded, title: 'No matching fixtures',
-          message: 'Try a different team, match status or format.',
-          action: 'Clear filters', onAction: () => showStatus(MatchFilter.all)),
+        EmptyPanel(icon: Icons.search_off_rounded,
+          title: _filter.status == MatchFilter.live ? 'No confirmed live matches' : 'No matching fixtures',
+          message: _filter.status == MatchFilter.live && state.matches.any((m) => m.isStale)
+            ? 'Outdated scores are available under Unverified. They are not confirmed live.'
+            : 'Try a different team, match status or format.',
+          action: _filter.status == MatchFilter.live && state.matches.any((m) => m.isStale)
+            ? 'View unverified' : 'Clear filters',
+          onAction: () => showStatus(_filter.status == MatchFilter.live && state.matches.any((m) => m.isStale)
+            ? MatchFilter.stale : MatchFilter.all)),
       ...matches.map((m) => linkedMatchCard(context, m)),
     ]);
   }

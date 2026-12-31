@@ -23,6 +23,7 @@ class DashboardScreen extends ConsumerWidget {
       ..sort((a, b) => (a.matchDate ?? DateTime(9999)).compareTo(b.matchDate ?? DateTime(9999)));
     final results = state.matches.where((m) => m.isCompleted).toList()
       ..sort((a, b) => (b.matchDate ?? DateTime(0)).compareTo(a.matchDate ?? DateTime(0)));
+    final unverified = state.matches.where((m) => m.isStale).toList();
     final featured = live.isNotEmpty ? live.first : upcoming.isNotEmpty ? upcoming.first :
       results.isNotEmpty ? results.first : null;
     final updated = DateFormatter.formatUpdatedAt(newestMatchUpdate(state.matches));
@@ -64,7 +65,7 @@ class DashboardScreen extends ConsumerWidget {
         SectionTitle(live.isNotEmpty ? 'Live now' : upcoming.isNotEmpty ? 'Next match' : 'Latest result',
           action: 'All matches', onAction: () => onBrowse(MatchFilter.all)),
         linkedMatchCard(context, featured, featured: true),
-      ] else if (!state.isLoading && state.error == null)
+      ] else if (!state.isLoading && state.error == null && unverified.isEmpty)
         EmptyPanel(icon: Icons.sports_cricket, title: 'No matches available',
           message: 'Pull down to refresh or check back later.', action: 'Refresh',
           onAction: ref.read(matchStateProvider.notifier).refresh),
@@ -81,6 +82,10 @@ class DashboardScreen extends ConsumerWidget {
         SectionTitle('Recent results', action: 'See all', onAction: () => onBrowse(MatchFilter.completed)),
         ...results.where((m) => m.matchId != featured?.matchId).take(2)
           .map((m) => linkedMatchCard(context, m)),
+      ],
+      if (unverified.isNotEmpty) ...[
+        SectionTitle('Unverified matches', action: 'See all', onAction: () => onBrowse(MatchFilter.stale)),
+        ...unverified.take(2).map((m) => linkedMatchCard(context, m)),
       ],
       if (formats.isNotEmpty) ...[
         SectionTitle('Explore cricket', action: 'Explore', onAction: onExplore),

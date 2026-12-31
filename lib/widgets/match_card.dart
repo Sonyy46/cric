@@ -27,7 +27,7 @@ class MatchStatusPill extends StatelessWidget {
               color: color, shape: BoxShape.circle)),
             const SizedBox(width: 5),
           ],
-          Text(match.isLive ? 'LIVE' : match.isCompleted ? 'RESULT' : 'UPCOMING',
+          Text(match.isLive ? 'LIVE' : match.isCompleted ? 'RESULT' : match.isStale ? 'UNVERIFIED' : 'UPCOMING',
               style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 10,
               letterSpacing: .4)),
         ]),
@@ -107,6 +107,10 @@ class MatchCard extends StatelessWidget {
                 : (match.venue ?? DateFormatter.formatMatchTime(match.matchDate)),
                 maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: colors.textMuted, fontSize: 12)),
+              if (match.isStale && match.matchDate != null) ...[
+                const SizedBox(height: 5),
+                Text(DateFormatter.formatMatchTime(match.matchDate), style: TextStyle(color: colors.textMuted, fontSize: 12)),
+              ],
               const SizedBox(height: 14),
               TeamScoreWidget(team: match.team1, score: match.team1Score,
                 overs: match.team1Overs, isBatting: match.isTeam1Batting,
@@ -120,9 +124,8 @@ class MatchCard extends StatelessWidget {
               const SizedBox(height: 10),
               Row(children: [
                 Expanded(child: Text(
-                  match.statusNote?.trim().isNotEmpty == true ? match.statusNote! :
-                    match.isUpcoming ? 'Scheduled match' : match.isLive ? 'Match in progress' : 'Match completed',
-                  style: TextStyle(color: match.isLive ? colors.primary : colors.textSecondary,
+                  match.displayStatusNote,
+                  style: TextStyle(color: match.isLive ? colors.primary : match.isStale ? colors.upcomingAmber : colors.textSecondary,
                     fontSize: 13, fontWeight: FontWeight.w600))),
                 if (onTap != null) ...[
                   const SizedBox(width: 8),

@@ -34,7 +34,8 @@ class _MatchDetailsScreenState extends ConsumerState<MatchDetailsScreen> {
       match.seriesName,
       score(match.team1.name, match.team1Score, match.team1Overs),
       score(match.team2.name, match.team2Score, match.team2Overs),
-      if (match.statusNote != null) match.statusNote!,
+      match.displayStatusNote,
+      if (match.isStale && match.freshnessExplanation != null) match.freshnessExplanation!,
       if (match.matchDate != null) DateFormatter.formatMatchTime(match.matchDate),
       if (match.updatedAt != null) DateFormatter.formatUpdatedAt(match.updatedAt),
       if (!ref.read(isMockDataProvider)) 'Scores may be delayed.',
@@ -89,13 +90,16 @@ class _MatchDetailsScreenState extends ConsumerState<MatchDetailsScreen> {
     if (current != null) _lastSeen = current;
     final catalog = ref.watch(matchCatalogProvider);
     final archived = catalog.where((m) => m.matchId == widget.matchId).firstOrNull;
-    final match = current ?? archived ?? _lastSeen ?? widget.initialMatch;
-    if (match == null) return Scaffold(appBar: AppBar(title: const Text('Match details')),
+    final found = current?.isStale == true && archived?.isCompleted == true
+      ? archived : current ?? archived ?? _lastSeen ?? widget.initialMatch;
+    if (found == null) return Scaffold(appBar: AppBar(title: const Text('Match details')),
       body: Center(child: Padding(padding: const EdgeInsets.all(16), child:
         EmptyPanel(icon: Icons.sports_cricket, title: 'Match unavailable',
           message: 'It is not part of the current match feed.', action: 'Go back',
           onAction: () => Navigator.pop(context)))));
     final mock = ref.watch(isMockDataProvider);
+    final match = current == null && !mock
+      ? found.withFreshness(DateTime.now(), refreshFailed: true) : found;
     return Scaffold(
       appBar: AppBar(title: const Text('Match centre'), actions: [
         FavouriteButton(matchId: match.matchId),
@@ -119,16 +123,20 @@ class _MatchDetailsScreenState extends ConsumerState<MatchDetailsScreen> {
         if (_tab == 0) ...[
           const SectionTitle('Match summary'),
           ContentPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(match.statusNote ?? (match.isUpcoming ? 'Scheduled fixture' : 'Match status: ${match.status.name}'),
+            Text(match.displayStatusNote,
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            if (match.isStale && match.freshnessExplanation != null) ...[
+              const SizedBox(height: 8),
+              Text(match.freshnessExplanation!, style: TextStyle(color: colors.upcomingAmber)),
+            ],
             const SizedBox(height: 12),
             _InfoRow(icon: Icons.location_on_outlined, title: 'Venue', value: match.venue ?? 'Not available'),
             _InfoRow(icon: Icons.calendar_today_outlined, title: 'Date & time', value: DateFormatter.formatMatchTime(match.matchDate)),
-            if (match.target?.isNotEmpty == true)
+            if (!match.isStale && match.target?.isNotEmpty == true)
               _InfoRow(icon: Icons.flag_outlined, title: 'Target', value: match.target!),
           ])),
           if (match.recentBalls?.isNotEmpty == true) ...[
-            const SectionTitle('Recent balls'),
+            SectionTitle(match.isStale ? 'Last reported balls' : 'Recent balls'),
             ContentPanel(child: Wrap(spacing: 8, runSpacing: 8, children: match.recentBalls!.map((ball) {
               final special = ball == 'W' ? colors.liveRed : ball == '4' || ball == '6' ? colors.primary : colors.textSecondary;
               return CircleAvatar(backgroundColor: special.withValues(alpha: .15), foregroundColor: special,
@@ -149,7 +157,7 @@ class _MatchDetailsScreenState extends ConsumerState<MatchDetailsScreen> {
           OutlinedButton.icon(onPressed: () => _copy(match), icon: const Icon(Icons.copy_rounded),
             label: const Text('Copy match summary')),
         ] else if (_tab == 1) ...[
-          const SectionTitle('Team scores'),
+          SectionTitle(match.isStale ? 'Last reported scores' : 'Team scores'),
           ContentPanel(child: Column(children: [
             _ScoreRow(name: match.team1.name, score: match.team1Score, overs: match.team1Overs),
             Divider(color: colors.border),
@@ -173,8 +181,10 @@ class _MatchDetailsScreenState extends ConsumerState<MatchDetailsScreen> {
             _InfoRow(icon: Icons.sports_cricket_outlined, title: 'Format', value: match.matchType ?? 'Not available'),
             _InfoRow(icon: Icons.location_on_outlined, title: 'Venue', value: match.venue ?? 'Not available'),
             _InfoRow(icon: Icons.calendar_today_outlined, title: 'Date & time', value: DateFormatter.formatMatchTime(match.matchDate)),
-            _InfoRow(icon: Icons.update_rounded, title: 'Last update', value:
+            _InfoRow(icon: Icons.update_rounded, title: 'Last fetch', value:
               match.updatedAt == null ? 'Not available' : DateFormatter.formatUpdatedAt(match.updatedAt)),
+            if (match.isStale && match.statusNote?.trim().isNotEmpty == true)
+              _InfoRow(icon: Icons.history, title: 'Last provider message (unverified)', value: match.statusNote!),
           ])),
         ],
         if (!mock) Padding(padding: const EdgeInsets.only(top: 18),
