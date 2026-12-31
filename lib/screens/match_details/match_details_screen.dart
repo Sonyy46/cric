@@ -1,348 +1,205 @@
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/date_formatter.dart';
 import '../../models/match_model.dart';
-import '../../models/team_model.dart';
+import '../../providers/favourites_provider.dart';
 import '../../providers/match_provider.dart';
-import '../../widgets/live_badge.dart';
-import '../../widgets/team_score_widget.dart';
+import '../../widgets/cric_ui.dart';
+import '../../widgets/match_card.dart';
 
-class MatchDetailsScreen extends ConsumerWidget {
+class MatchDetailsScreen extends ConsumerStatefulWidget {
+  const MatchDetailsScreen({super.key, required this.matchId, this.initialMatch});
   final String matchId;
+  final MatchModel? initialMatch;
+  @override
+  ConsumerState<MatchDetailsScreen> createState() => _MatchDetailsScreenState();
+}
 
-  const MatchDetailsScreen({
-    super.key,
-    required this.matchId,
-  });
+class _MatchDetailsScreenState extends ConsumerState<MatchDetailsScreen> {
+  int _tab = 0;
+  MatchModel? _lastSeen;
+
+  Future<void> _copy(MatchModel match) async {
+    String score(String name, String? score, String? overs) =>
+      '$name: ${score ?? 'No score'}${overs == null ? '' : ' ($overs ov)'}';
+    final value = [
+      if (ref.read(isMockDataProvider)) 'Demo match — sample scores',
+      match.seriesName,
+      score(match.team1.name, match.team1Score, match.team1Overs),
+      score(match.team2.name, match.team2Score, match.team2Overs),
+      if (match.statusNote != null) match.statusNote!,
+      if (match.matchDate != null) DateFormatter.formatMatchTime(match.matchDate),
+      if (match.updatedAt != null) DateFormatter.formatUpdatedAt(match.updatedAt),
+      if (!ref.read(isMockDataProvider)) 'Scores may be delayed.',
+    ].join('\n');
+    try {
+      await Clipboard.setData(ClipboardData(text: value));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Match summary copied')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not copy match summary')));
+    }
+  }
+
+  Future<void> _actions(MatchModel match) async {
+    final saved = ref.read(favouritesProvider).contains(match.matchId);
+    final action = await showModalBottomSheet<String>(
+      context: context, showDragHandle: true,
+      builder: (context) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(padding: EdgeInsets.all(12), child: Text('Match actions',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+          ListTile(leading: Icon(saved ? Icons.bookmark_remove_outlined : Icons.bookmark_add_outlined),
+            title: Text(saved ? 'Remove from favourites' : 'Save to favourites'),
+            onTap: () => Navigator.pop(context, 'save')),
+          ListTile(leading: const Icon(Icons.copy_rounded), title: const Text('Copy match summary'),
+            onTap: () => Navigator.pop(context, 'copy')),
+          ListTile(leading: const Icon(Icons.info_outline), title: const Text('Match information'),
+            onTap: () => Navigator.pop(context, 'info')),
+        ]),
+      )),
+    );
+    if (!mounted) return;
+    if (action == 'save') {
+      try {
+        await ref.read(favouritesProvider.notifier).toggle(match.matchId);
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Changed for this session; device storage was unavailable.')));
+      }
+    } else if (action == 'copy') {
+      await _copy(match);
+    } else if (action == 'info') {
+      setState(() => _tab = 2);
+    }
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final state = ref.watch(matchStateProvider);
     final colors = AppColors.of(context);
-    final matchState = ref.watch(matchStateProvider);
-    final isMock = ref.watch(isMockDataProvider);
-    final match = matchState.matches.firstWhere(
-      (m) => m.matchId == matchId,
-      orElse: () => MatchModel(
-        matchId: matchId,
-        seriesId: '',
-        seriesName: 'Unknown Series',
-        team1: const TeamModel(name: 'Team 1', shortName: 'T1'),
-        team2: const TeamModel(name: 'Team 2', shortName: 'T2'),
-        status: MatchStatus.upcoming,
-      ),
-    );
-
+    final current = state.matches.where((m) => m.matchId == widget.matchId).firstOrNull;
+    if (current != null) _lastSeen = current;
+    final match = current ?? _lastSeen ?? widget.initialMatch;
+    if (match == null) return Scaffold(appBar: AppBar(title: const Text('Match details')),
+      body: Center(child: Padding(padding: const EdgeInsets.all(16), child:
+        EmptyPanel(icon: Icons.sports_cricket, title: 'Match unavailable',
+          message: 'It is not part of the current match feed.', action: 'Go back',
+          onAction: () => Navigator.pop(context)))));
+    final mock = ref.watch(isMockDataProvider);
     return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        backgroundColor: colors.surface,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          match.seriesName,
-          style: GoogleFonts.outfit(
-            color: colors.textPrimary,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // Identify the actual source; never describe mock data as live.
-            Container(
-              width: double.infinity,
-              color: colors.accent.withOpacity(0.15),
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.info_outline,
-                      color: colors.accent, size: 16),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      isMock
-                          ? 'PHASE 1 DEMO MODE — Mock Cricket Scorecard'
-                          : 'CricketData scores may be delayed',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.outfit(
-                        color: colors.accent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Main Scorecard Header Card
-                  _buildMainScorecardCard(context, match),
-
-                  const SizedBox(height: 16),
-
-                  // Recent Balls Tracker (if available)
-                  if (match.recentBalls != null &&
-                      match.recentBalls!.isNotEmpty)
-                    _buildRecentBallsCard(context, match.recentBalls!),
-
-                  const SizedBox(height: 16),
-
-                  // Match Details Info Card (Venue, Format, Date)
-                  _buildMatchInfoCard(context, match),
-                ],
-              ),
-            ),
+      appBar: AppBar(title: const Text('Match centre'), actions: [
+        FavouriteButton(matchId: match.matchId),
+        IconButton(tooltip: 'Match actions', icon: const Icon(Icons.more_vert),
+          onPressed: () => _actions(match)),
+      ]),
+      body: MatchPageList(children: [
+        if (mock) Padding(padding: const EdgeInsets.only(bottom: 12),
+          child: Text('Demo match · Sample scores', style: TextStyle(color: colors.textMuted))),
+        if (current == null)
+          const Padding(padding: EdgeInsets.only(bottom: 12),
+            child: Text('This match is outside the current feed. Showing the last available details.')),
+        MatchCard(match: match, featured: true, showBookmark: false),
+        SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+          for (final entry in ['Overview', 'Scores', 'Match info'].asMap().entries)
+            Padding(padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(label: Text(entry.value), selected: _tab == entry.key,
+                onSelected: (_) => setState(() => _tab = entry.key))),
+        ])),
+        const SizedBox(height: 8),
+        if (_tab == 0) ...[
+          const SectionTitle('Match summary'),
+          ContentPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(match.statusNote ?? (match.isUpcoming ? 'Scheduled fixture' : 'Match status: ${match.status.name}'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            _InfoRow(icon: Icons.location_on_outlined, title: 'Venue', value: match.venue ?? 'Not available'),
+            _InfoRow(icon: Icons.calendar_today_outlined, title: 'Date & time', value: DateFormatter.formatMatchTime(match.matchDate)),
+            if (match.target?.isNotEmpty == true)
+              _InfoRow(icon: Icons.flag_outlined, title: 'Target', value: match.target!),
+          ])),
+          if (match.recentBalls?.isNotEmpty == true) ...[
+            const SectionTitle('Recent balls'),
+            ContentPanel(child: Wrap(spacing: 8, runSpacing: 8, children: match.recentBalls!.map((ball) {
+              final special = ball == 'W' ? colors.liveRed : ball == '4' || ball == '6' ? colors.primary : colors.textSecondary;
+              return CircleAvatar(backgroundColor: special.withValues(alpha: .15), foregroundColor: special,
+                child: Text(ball, style: const TextStyle(fontWeight: FontWeight.w800)));
+            }).toList())),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMainScorecardCard(BuildContext context, MatchModel match) {
-    final colors = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: match.isLive
-              ? colors.liveRed.withOpacity(0.4)
-              : colors.border,
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: colors.shadow,
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: colors.surfaceLight,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  match.matchType ?? 'CRICKET MATCH',
-                  style: GoogleFonts.outfit(
-                    color: colors.textSecondary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              if (match.isLive)
-                const LiveBadge()
-              else
-                Text(
-                  match.status.name.toUpperCase(),
-                  style: GoogleFonts.outfit(
-                    color: match.isCompleted
-                        ? colors.completedGray
-                        : colors.upcomingAmber,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                  ),
-                ),
-            ],
-          ),
           const SizedBox(height: 16),
-
-          // Team 1 Row
-          TeamScoreWidget(
-            team: match.team1,
-            score: match.team1Score,
-            overs: match.team1Overs,
-            isBatting: match.isTeam1Batting,
-          ),
-          const SizedBox(height: 8),
-
-          // Team 2 Row
-          TeamScoreWidget(
-            team: match.team2,
-            score: match.team2Score,
-            overs: match.team2Overs,
-            isBatting: match.isTeam2Batting,
-          ),
-
-          if (match.statusNote != null) ...[
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: match.isLive
-                    ? colors.primary.withOpacity(0.1)
-                    : colors.surfaceLight.withOpacity(0.5),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: match.isLive
-                      ? colors.primary.withOpacity(0.3)
-                      : colors.border,
-                ),
-              ),
-              child: Text(
-                match.statusNote!,
-                style: GoogleFonts.outfit(
-                  color: match.isLive
-                      ? colors.primary
-                      : colors.textSecondary,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRecentBallsCard(BuildContext context, List<String> balls) {
-    final colors = AppColors.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'RECENT OVER',
-            style: GoogleFonts.outfit(
-              color: colors.textSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.8,
-            ),
-          ),
+          OutlinedButton.icon(onPressed: () => _copy(match), icon: const Icon(Icons.copy_rounded),
+            label: const Text('Copy match summary')),
+        ] else if (_tab == 1) ...[
+          const SectionTitle('Team scores'),
+          ContentPanel(child: Column(children: [
+            _ScoreRow(name: match.team1.name, score: match.team1Score, overs: match.team1Overs),
+            Divider(color: colors.border),
+            _ScoreRow(name: match.team2.name, score: match.team2Score, overs: match.team2Overs),
+          ])),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: balls.map((ball) {
-              final isWicket = ball == 'W';
-              final isBoundary = ball == '4' || ball == '6';
-              return Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: isWicket
-                      ? colors.liveRed
-                      : (isBoundary
-                          ? colors.primary
-                          : colors.surfaceLight),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    ball,
-                    style: GoogleFonts.outfit(
-                      color: isWicket
-                          ? colors.onLive
-                          : isBoundary
-                              ? colors.onPrimary
-                              : colors.textPrimary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
+          Text('Individual batting and bowling figures are not available in the current feed.',
+            style: TextStyle(color: colors.textMuted)),
+        ] else ...[
+          const SectionTitle('Match information'),
+          ContentPanel(child: Column(children: [
+            _InfoRow(icon: Icons.emoji_events_outlined, title: 'Series', value: match.seriesName),
+            _InfoRow(icon: Icons.sports_cricket_outlined, title: 'Format', value: match.matchType ?? 'Not available'),
+            _InfoRow(icon: Icons.location_on_outlined, title: 'Venue', value: match.venue ?? 'Not available'),
+            _InfoRow(icon: Icons.calendar_today_outlined, title: 'Date & time', value: DateFormatter.formatMatchTime(match.matchDate)),
+            _InfoRow(icon: Icons.update_rounded, title: 'Last update', value:
+              match.updatedAt == null ? 'Not available' : DateFormatter.formatUpdatedAt(match.updatedAt)),
+          ])),
         ],
-      ),
+        if (!mock) Padding(padding: const EdgeInsets.only(top: 18),
+          child: Text('Scores may be delayed.', style: TextStyle(color: colors.textMuted, fontSize: 12),
+            textAlign: TextAlign.center)),
+      ]),
     );
   }
+}
 
-  Widget _buildMatchInfoCard(BuildContext context, MatchModel match) {
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.icon, required this.title, required this.value});
+  final IconData icon;
+  final String title;
+  final String value;
+  @override
+  Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'MATCH INFORMATION',
-            style: GoogleFonts.outfit(
-              color: colors.textSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: 12),
-          _buildInfoRow(context, 'Series', match.seriesName),
-          _buildInfoRow(context, 'Venue', match.venue ?? 'N/A'),
-          _buildInfoRow(context, 'Match Date', DateFormatter.formatMatchTime(match.matchDate)),
-          _buildInfoRow(context, 'Last fetched', DateFormatter.formatUpdatedAt(match.updatedAt)),
-        ],
-      ),
+    return Padding(padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 21, color: colors.primary),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: TextStyle(color: colors.textMuted, fontSize: 12)),
+          const SizedBox(height: 3),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+        ])),
+      ]),
     );
   }
+}
 
-  Widget _buildInfoRow(BuildContext context, String label, String value) {
-    final colors = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 100,
-            child: Text(
-              label,
-              style: GoogleFonts.outfit(
-                color: colors.textMuted,
-                fontSize: 13,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: GoogleFonts.outfit(
-                color: colors.textPrimary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
+class _ScoreRow extends StatelessWidget {
+  const _ScoreRow({required this.name, this.score, this.overs});
+  final String name;
+  final String? score;
+  final String? overs;
+  @override
+  Widget build(BuildContext context) {
+    return Padding(padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(children: [
+        Expanded(child: Text(name, style: const TextStyle(fontWeight: FontWeight.w700))),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(score ?? 'No score', textAlign: TextAlign.end,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 22)),
+          if (overs != null) Text('$overs overs'),
+        ])),
+      ]),
     );
   }
 }

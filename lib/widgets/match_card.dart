@@ -1,191 +1,135 @@
+
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/constants/app_colors.dart';
 import '../core/utils/date_formatter.dart';
 import '../models/match_model.dart';
-import 'live_badge.dart';
+import '../providers/favourites_provider.dart';
 import 'team_score_widget.dart';
 
-class MatchCard extends StatelessWidget {
+class MatchStatusPill extends StatelessWidget {
+  const MatchStatusPill({super.key, required this.match});
   final MatchModel match;
-  final VoidCallback? onTap;
-
-  const MatchCard({
-    super.key,
-    required this.match,
-    this.onTap,
-  });
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: match.isLive
-              ? colors.liveRed.withOpacity(0.3)
-              : colors.border,
-          width: match.isLive ? 1.5 : 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: colors.shadow,
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+    final color = match.isLive ? colors.liveRed :
+        match.isCompleted ? colors.completedGray : colors.upcomingAmber;
+    return DecoratedBox(
+      decoration: BoxDecoration(color: color.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (match.isLive) ...[
+            Container(width: 7, height: 7, decoration: BoxDecoration(
+              color: color, shape: BoxShape.circle)),
+            const SizedBox(width: 5),
+          ],
+          Text(match.isLive ? 'LIVE' : match.isCompleted ? 'RESULT' : 'UPCOMING',
+              style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 10,
+              letterSpacing: .4)),
+        ]),
       ),
+    );
+  }
+}
+
+class FavouriteButton extends ConsumerWidget {
+  const FavouriteButton({super.key, required this.matchId});
+  final String matchId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final saved = ref.watch(favouritesProvider).contains(matchId);
+    return IconButton(
+      tooltip: saved ? 'Remove favourite' : 'Save match',
+      icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border_rounded,
+        color: saved ? AppColors.of(context).primary : null),
+      onPressed: matchId.isEmpty ? null : () async {
+        try {
+          await ref.read(favouritesProvider.notifier).toggle(matchId);
+        } catch (_) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Saved for this session; device storage was unavailable.')));
+          }
+        }
+      },
+    );
+  }
+}
+
+class MatchCard extends StatelessWidget {
+  const MatchCard({super.key, required this.match, this.onTap, this.featured = false, this.showBookmark = true});
+  final MatchModel match;
+  final VoidCallback? onTap;
+  final bool featured;
+  final bool showBookmark;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        color: featured ? Color.alphaBlend(colors.primary.withValues(alpha: .055), colors.cardBg)
+          : colors.cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: featured ? colors.primary.withValues(alpha: .46) : colors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Top Header Row: Match format / Venue / Status
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          if (match.matchType != null) ...[
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: colors.surfaceLight,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                match.matchType!,
-                                style: GoogleFonts.outfit(
-                                  color: colors.textSecondary,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          if (match.venue != null)
-                            Flexible(
-                              child: Text(
-                                match.venue!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.outfit(
-                                  color: colors.textMuted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildStatusWidget(context, match),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Divider(color: colors.border, height: 1),
-                const SizedBox(height: 12),
-
-                // Team 1 Score
-                TeamScoreWidget(
-                  team: match.team1,
-                  score: match.team1Score,
-                  overs: match.team1Overs,
-                  isBatting: match.isTeam1Batting,
-                ),
-
-                const SizedBox(height: 6),
-
-                // Team 2 Score
-                TeamScoreWidget(
-                  team: match.team2,
-                  score: match.team2Score,
-                  overs: match.team2Overs,
-                  isBatting: match.isTeam2Batting,
-                ),
-
-                // Status note / result banner
-                if (match.statusNote != null &&
-                    match.statusNote!.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    width: double.infinity,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: match.isLive
-                          ? colors.primary.withOpacity(0.08)
-                          : colors.surfaceLight.withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      match.statusNote!,
-                      style: GoogleFonts.outfit(
-                        color: match.isLive
-                            ? colors.primary
-                            : colors.textSecondary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
+            padding: const EdgeInsets.fromLTRB(16, 8, 12, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                MatchStatusPill(match: match),
+                const SizedBox(width: 8),
+                if (match.matchType?.isNotEmpty == true)
+                  Flexible(child: Text(match.matchType!.toUpperCase(),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: colors.textMuted, fontWeight: FontWeight.w700, fontSize: 12))),
+                const Spacer(),
+                if (showBookmark) FavouriteButton(matchId: match.matchId) else const SizedBox(height: 36),
+              ]),
+              Text(match.seriesName, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: colors.textPrimary, fontWeight: FontWeight.w700,
+                  fontSize: featured ? 17 : 14)),
+              const SizedBox(height: 5),
+              Text(match.isUpcoming ? DateFormatter.formatMatchTime(match.matchDate)
+                : (match.venue ?? DateFormatter.formatMatchTime(match.matchDate)),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: colors.textMuted, fontSize: 12)),
+              const SizedBox(height: 14),
+              TeamScoreWidget(team: match.team1, score: match.team1Score,
+                overs: match.team1Overs, isBatting: match.isTeam1Batting,
+                awaitingStart: match.isUpcoming, featured: featured),
+              const SizedBox(height: 10),
+              TeamScoreWidget(team: match.team2, score: match.team2Score,
+                overs: match.team2Overs, isBatting: match.isTeam2Batting,
+                awaitingStart: match.isUpcoming, featured: featured),
+              const SizedBox(height: 14),
+              Divider(height: 1, color: colors.border),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: Text(
+                  match.statusNote?.trim().isNotEmpty == true ? match.statusNote! :
+                    match.isUpcoming ? 'Scheduled match' : match.isLive ? 'Match in progress' : 'Match completed',
+                  style: TextStyle(color: match.isLive ? colors.primary : colors.textSecondary,
+                    fontSize: 13, fontWeight: FontWeight.w600))),
+                if (onTap != null) ...[
+                  const SizedBox(width: 8),
+                  Icon(Icons.arrow_forward_ios_rounded, size: 13, color: colors.textMuted),
                 ],
-              ],
-            ),
+              ]),
+            ]),
           ),
         ),
       ),
     );
-  }
-
-  Widget _buildStatusWidget(BuildContext context, MatchModel match) {
-    final colors = AppColors.of(context);
-    if (match.isLive) {
-      return const LiveBadge();
-    } else if (match.isCompleted) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: colors.completedGray.withOpacity(0.2),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(
-          'COMPLETED',
-          style: GoogleFonts.outfit(
-            color: colors.completedGray,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      );
-    } else {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: colors.upcomingAmber.withOpacity(0.2),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(
-          DateFormatter.formatShortTime(match.matchDate),
-          style: GoogleFonts.outfit(
-            color: colors.upcomingAmber,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      );
-    }
   }
 }

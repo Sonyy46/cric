@@ -37,5 +37,5 @@ jobs:
           flutter pub get
       - name: Analyze Flutter source
         run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
-      - name: Test cricket repository and theme state
-        run: flutter test test/cricket_http_repository_test.dart test/theme_provider_test.dart test/match_provider_api_test.dart
+      - name: Test cricket repository, preferences and navigation
+        run: flutter test test/cricket_http_repository_test.dart test/theme_provider_test.dart test/match_provider_api_test.dart test/match_browser_test.dart test/preferences_test.dart test/navigation_test.dart

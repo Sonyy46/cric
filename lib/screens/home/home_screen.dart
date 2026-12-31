@@ -1,238 +1,97 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/utils/date_formatter.dart';
-import '../../models/match_model.dart';
 import '../../providers/match_provider.dart';
-import '../../providers/theme_provider.dart';
-import '../../widgets/empty_matches_widget.dart';
-import '../../widgets/tournament_section.dart';
-import '../match_details/match_details_screen.dart';
+import '../matches/matches_screen.dart';
+import '../explore/explore_screen.dart';
+import '../favourites/favourites_screen.dart';
+import '../settings/settings_screen.dart';
+import 'dashboard_screen.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  int _index = 0;
+  final _matchesKey = GlobalKey<MatchesScreenState>();
+
+  void _browse(MatchFilter filter) {
+    _matchesKey.currentState?.showStatus(filter);
+    setState(() => _index = 1);
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final matchState = ref.watch(matchStateProvider);
-    final isMock = ref.watch(isMockDataProvider);
-    final themeMode = ref.watch(themeModeProvider);
-    final groupedMatches = matchState.groupedByTournament;
-
+    final loading = ref.watch(matchStateProvider.select((s) => s.isLoading));
+    final mock = ref.watch(isMockDataProvider);
+    const titles = ['CRICKET LIVE', 'Matches', 'Explore', 'Favourites', 'Settings'];
     return Scaffold(
-      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: colors.surface,
-        elevation: 0,
-        title: Row(
-          children: [
-            Icon(Icons.sports_cricket, color: colors.primary, size: 24),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'CRICKET LIVE',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.outfit(
-                  color: colors.textPrimary,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.2,
-                  fontSize: 20,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: colors.accent.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: colors.accent.withOpacity(0.5)),
-              ),
-              child: Text(
-                isMock ? 'MOCK DATA' : 'API DATA',
-                style: GoogleFonts.outfit(
-                  color: colors.accent,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
+        titleSpacing: 16,
+        title: Row(children: [
+          if (_index == 0) ...[
+            Container(width: 36, height: 36,
+              decoration: BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(12)),
+              child: Icon(Icons.sports_cricket_rounded, color: colors.onPrimary, size: 23)),
+            const SizedBox(width: 10),
           ],
-        ),
+          Flexible(child: Text(titles[_index], style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 21))),
+        ]),
         actions: [
-          PopupMenuButton<ThemeMode>(
-            tooltip: 'Change theme',
-            icon: Icon(
-              Theme.of(context).brightness == Brightness.dark
-                  ? Icons.dark_mode_outlined
-                  : Icons.light_mode_outlined,
-              color: colors.textSecondary,
-            ),
-            initialValue: themeMode,
-            onSelected: ref.read(themeModeProvider.notifier).setMode,
-            itemBuilder: (context) => [
-              CheckedPopupMenuItem(
-                value: ThemeMode.light,
-                checked: themeMode == ThemeMode.light,
-                child: const Text('Light'),
-              ),
-              CheckedPopupMenuItem(
-                value: ThemeMode.dark,
-                checked: themeMode == ThemeMode.dark,
-                child: const Text('Dark'),
-              ),
-              CheckedPopupMenuItem(
-                value: ThemeMode.system,
-                checked: themeMode == ThemeMode.system,
-                child: const Text('System default'),
-              ),
-            ],
-          ),
-          IconButton(
-            icon: Icon(Icons.refresh, color: colors.textSecondary),
-            tooltip: 'Reload Matches',
-            onPressed: () => ref.read(matchStateProvider.notifier).refresh(),
-          ),
+          if (_index != 4)
+            IconButton(tooltip: 'Search matches', icon: const Icon(Icons.search_rounded),
+              onPressed: () {
+                _browse(MatchFilter.all);
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _matchesKey.currentState?.focusSearch();
+                });
+              }),
+          if (_index == 4)
+            IconButton(tooltip: 'Appearance', icon: const Icon(Icons.palette_outlined),
+              onPressed: () => showAppearanceSheet(context, ref))
+          else
+            IconButton(tooltip: 'Refresh scores', icon: const Icon(Icons.refresh_rounded),
+              onPressed: loading ? null : ref.read(matchStateProvider.notifier).refresh),
+          const SizedBox(width: 4),
         ],
       ),
-      body: Column(
-        children: [
-          // Filter Chips Bar
-          _buildFilterBar(context, ref, matchState.filter),
-          if (!isMock && matchState.matches.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: Text(
-                'CricketData • ${matchState.matches.length} matches • ${DateFormatter.formatUpdatedAt(matchState.matches.first.updatedAt)}',
-                style: GoogleFonts.outfit(color: colors.textMuted, fontSize: 11),
-              ),
-            ),
-
-          // Main Match List Area
-          Expanded(
-            child: RefreshIndicator(
-              color: colors.primary,
-              backgroundColor: colors.surface,
-              onRefresh: () => ref.read(matchStateProvider.notifier).refresh(),
-              child: _buildContent(context, ref, matchState, groupedMatches),
-            ),
+      body: Column(children: [
+        if (mock)
+          Container(width: double.infinity, color: colors.surfaceLight,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Text('Demo mode · Sample scores', textAlign: TextAlign.center,
+              style: TextStyle(color: colors.textSecondary, fontSize: 12))),
+        Expanded(child: Center(
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760),
+            child: IndexedStack(index: _index, children: [
+              DashboardScreen(onBrowse: _browse, onExplore: () => setState(() => _index = 2)),
+              MatchesScreen(key: _matchesKey),
+              const ExploreScreen(),
+              FavouritesScreen(onBrowse: () => _browse(MatchFilter.all)),
+              const SettingsScreen(),
+            ]),
           ),
+        )),
+      ]),
+      bottomNavigationBar: NavigationBar(
+        height: 72,
+        backgroundColor: colors.surface,
+        indicatorColor: colors.primary.withValues(alpha: .16),
+        selectedIndex: _index,
+        onDestinationSelected: (index) => setState(() => _index = index),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month_rounded), label: 'Matches'),
+          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore_rounded), label: 'Explore'),
+          NavigationDestination(icon: Icon(Icons.bookmark_border_rounded), selectedIcon: Icon(Icons.bookmark_rounded), label: 'Saved'),
+          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: 'Settings'),
         ],
       ),
-    );
-  }
-
-  Widget _buildFilterBar(
-      BuildContext context, WidgetRef ref, MatchFilter currentFilter) {
-    final colors = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      color: colors.surface,
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 6,
-        children: MatchFilter.values.map((filter) {
-          final isSelected = filter == currentFilter;
-          return FilterChip(
-            label: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (filter == MatchFilter.live) ...[
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isSelected ? colors.onAccent : colors.liveRed,
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                ],
-                Text(
-                  filter.label,
-                  style: GoogleFonts.outfit(
-                    color: isSelected ? colors.onAccent : colors.textSecondary,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            selected: isSelected,
-            selectedColor: colors.accent,
-            backgroundColor: colors.surfaceLight,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-              side: BorderSide(color: isSelected ? colors.accent : colors.border),
-            ),
-            showCheckmark: false,
-            onSelected: (selected) {
-              if (selected) {
-                ref.read(matchStateProvider.notifier).setFilter(filter);
-              }
-            },
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildContent(
-    BuildContext context,
-    WidgetRef ref,
-    MatchState state,
-    Map<String, List<MatchModel>> groupedMatches,
-  ) {
-    final colors = AppColors.of(context);
-    if (state.isLoading) {
-      return Center(
-        child: CircularProgressIndicator(color: colors.primary),
-      );
-    }
-
-    if (state.error != null) {
-      return EmptyMatchesWidget(
-        message: state.error!,
-        onRefresh: () => ref.read(matchStateProvider.notifier).refresh(),
-      );
-    }
-
-    if (groupedMatches.isEmpty) {
-      final message = state.matches.isEmpty && !ref.read(isMockDataProvider)
-          ? 'The cricket data server returned no matches.'
-          : state.filter == MatchFilter.live
-              ? 'No live matches right now.'
-              : 'No matches found for ${state.filter.label} filter.';
-      return EmptyMatchesWidget(
-        message: message,
-        onRefresh: () => ref.read(matchStateProvider.notifier).refresh(),
-      );
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: groupedMatches.length,
-      itemBuilder: (context, index) {
-        final tournamentName = groupedMatches.keys.elementAt(index);
-        final matches = groupedMatches[tournamentName]!;
-        return TournamentSection(
-          tournamentName: tournamentName,
-          matches: matches,
-          onMatchTap: (match) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => MatchDetailsScreen(matchId: match.matchId),
-              ),
-            );
-          },
-        );
-      },
     );
   }
 }

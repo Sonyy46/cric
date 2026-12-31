@@ -50,21 +50,21 @@ class AppColors {
   final Color shadow;
 
   static const dark = AppColors(
-    background: Color(0xFF0D0D0D),
-    surface: Color(0xFF141414),
-    surfaceLight: Color(0xFF222222),
-    cardBg: Color(0xFF181818),
-    primary: Color(0xFF00E676),
+    background: Color(0xFF0C1412),
+    surface: Color(0xFF111D19),
+    surfaceLight: Color(0xFF20302A),
+    cardBg: Color(0xFF17241F),
+    primary: Color(0xFF61E6A1),
     primaryDark: Color(0xFF00C853),
     accent: Color(0xFF38A4DF),
     liveRed: Color(0xFFFF4767),
     liveGlow: Color(0x66FF4767),
-    completedGray: Color(0xFFA1A1AA),
+    completedGray: Color(0xFFA6B6AE),
     upcomingAmber: Color(0xFFFFB300),
     textPrimary: Color(0xFFFAFAFA),
     textSecondary: Color(0xFFA1A1AA),
-    textMuted: Color(0xFF92929D),
-    border: Color(0xFF27272A),
+    textMuted: Color(0xFF96A99F),
+    border: Color(0xFF2D3D35),
     chipUnselected: Color(0xFF27272A),
     chipSelected: Color(0xFF38A4DF),
     onPrimary: Color(0xFF07130C),
@@ -74,7 +74,7 @@ class AppColors {
   );
 
   static const light = AppColors(
-    background: Color(0xFFF3F6F5),
+    background: Color(0xFFF2F6F3),
     surface: Color(0xFFFFFFFF),
     surfaceLight: Color(0xFFE7EFEB),
     cardBg: Color(0xFFFFFFFF),
