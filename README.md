@@ -73,6 +73,8 @@ Use **Copy device teams to cloud** after sign-in to copy existing Sembast teams 
 
 ## Test
 
+Flutter repository tests use a fake Firestore instance; the separate GitHub Actions Firestore security-rules workflow uses a local emulator with a demo project to test authorization rules without a live database. For manual live testing, use your dedicated Firebase project and verify both sign-in and team access with two separate accounts.
+
 ```sh
 node --test backend/*.test.mjs
 flutter test test/cricket_http_repository_test.dart
