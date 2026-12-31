@@ -52,59 +52,14 @@ class CricketHttpRepository implements MatchRepository {
       try {
         final body = jsonDecode(response.body);
         final code = body is Map<String, dynamic> ? body['code'] : null;
-        if (code is String && RegExp(r'^[A-Z_0-9]{1,64}
-    }
-
-    try {
-      final json = jsonDecode(response.body);
-      if (json is! Map<String, dynamic> || json['data'] is! List) {
-        throw const FormatException();
-      }
-      final raw = json['data'] as List;
-      return raw.map((entry) {
-        if (entry is! Map<String, dynamic> ||
-            entry['matchId'] is! String ||
-            (entry['matchId'] as String).isEmpty) {
-          throw const FormatException();
-        }
-        return MatchModel.fromJson(entry);
-      }).toList();
-    } catch (_) {
-      throw const FormatException('The cricket server returned invalid match data.');
-    }
-  }
-
-  @override
-  Stream<List<MatchModel>> watchMatches() async* {
-    try {
-      yield await getMatches();
-    } catch (error, stackTrace) {
-      yield* Stream<List<MatchModel>>.error(error, stackTrace);
-    }
-
-    // Stream.periodic is cancelled when Riverpod disposes the subscription.
-    // Manual refreshes use the same server cache and do not spend another
-    // upstream request inside the cache window.
-    yield* Stream<int>.periodic(pollInterval, (index) => index)
-        .asyncMap((_) => getMatches());
-  }
-
-  @override
-  Future<MatchModel?> getMatchById(String matchId) async {
-    final matches = await getMatches();
-    for (final match in matches) {
-      if (match.matchId == matchId) return match;
-    }
-    return null;
-  }
-}
-).hasMatch(code)) {
+        if (code is String && RegExp(r'^[A-Z_0-9]{1,64}$').hasMatch(code)) {
           errorCode = code;
         }
       } catch (_) {
         // Never display the raw proxy body.
       }
-      throw Exception('Cricket data server returned HTTP ${response.statusCode}${errorCode != null ? ' ($errorCode)' : ''}.');
+      final suffix = errorCode == null ? '' : ' ($errorCode)';
+      throw Exception('Cricket data server returned HTTP ${response.statusCode}$suffix.');
     }
 
     try {
