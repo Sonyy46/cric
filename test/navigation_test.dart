@@ -1,5 +1,8 @@
 
+import 'package:cric_app/models/match_model.dart';
+import 'package:cric_app/models/team_model.dart';
 import 'package:cric_app/providers/match_provider.dart';
+import 'package:cric_app/widgets/match_card.dart';
 import 'package:cric_app/repositories/mock_match_repository.dart';
 import 'package:cric_app/screens/home/home_screen.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +10,35 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('bookmarks stay at the right edge across match formats and statuses', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final status in MatchStatus.values) {
+      for (final format in <String?>['T20', 'A long match format label', null]) {
+        await tester.pumpWidget(ProviderScope(
+          child: MaterialApp(home: Scaffold(body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: MatchCard(match: MatchModel(
+              matchId: 'alignment-test',
+              seriesId: 'series',
+              seriesName: 'Test series',
+              team1: const TeamModel(name: 'India', shortName: 'IND'),
+              team2: const TeamModel(name: 'Australia', shortName: 'AUS'),
+              status: status,
+              matchType: format,
+            )),
+          ))),
+        ));
+        await tester.pumpAndSettle();
+        final card = tester.getRect(find.byType(MatchCard));
+        final bookmark = tester.getRect(find.byTooltip('Save match'));
+        expect(card.right - bookmark.right, closeTo(12, 2),
+          reason: 'The bookmark should be aligned to the card padding.');
+      }
+    }
+  });
+
+
   testWidgets('navigate, search, save, open details and clear favourites', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));

@@ -89,11 +89,14 @@ class MatchCard extends StatelessWidget {
               Row(children: [
                 MatchStatusPill(match: match),
                 const SizedBox(width: 8),
-                if (match.matchType?.isNotEmpty == true)
-                  Flexible(child: Text(match.matchType!.toUpperCase(),
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: colors.textMuted, fontWeight: FontWeight.w700, fontSize: 12))),
-                const Spacer(),
+                Expanded(
+                  child: Text(
+                    match.matchType?.toUpperCase() ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: colors.textMuted, fontWeight: FontWeight.w700, fontSize: 12),
+                  ),
+                ),
                 if (showBookmark) FavouriteButton(matchId: match.matchId) else const SizedBox(height: 36),
               ]),
               Text(match.seriesName, maxLines: 2, overflow: TextOverflow.ellipsis,
