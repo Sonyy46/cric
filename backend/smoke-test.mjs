@@ -1,4 +1,4 @@
-import { fetchCurrentMatches } from './cricket-api.mjs';
+import { fetchCurrentMatches, safeCricketError } from './cricket-api.mjs';
 
 try {
   const snapshot = await fetchCurrentMatches({ apiKey: process.env.API_CRIC_CRED });
@@ -9,7 +9,7 @@ try {
     console.log('Only the first API page was requested to conserve quota.');
   }
 } catch (error) {
-  // fetchCurrentMatches only generates sanitized error messages.
-  console.error(error.message);
+  const detail = safeCricketError(error);
+  console.error(detail.code + ' — ' + detail.message);
   process.exitCode = 1;
 }

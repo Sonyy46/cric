@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatchCache, fetchCurrentMatches, normalizeMatch } from './cricket-api.mjs';
+import { createMatchCache, fetchCurrentMatches, normalizeMatch, safeCricketError } from './cricket-api.mjs';
 import { createCricketServer } from './server.mjs';
 
 const fetchedAt = '2026-12-31T06:00:00.000Z';
@@ -100,4 +100,26 @@ test('proxy serves sanitized matches and rejects non-local browser origins', asy
   assert.equal((await fetch(url)).status, 200);
   assert.equal((await fetch(url.replace('/matches', '/invalid') + '?utm_source=chatgpt.com')).status, 404);
   assert.equal((await fetch(url, { headers: { Origin: 'https://example.com' } })).status, 403);
+});
+
+test('safe diagnostics identify network, authentication and quota failures', async () => {
+  const failWith = (reason, info) => async () => new Response(JSON.stringify({
+    status: 'failure', reason, apikey: 'private-secret', info,
+  }));
+  const failure = async (fetchImpl) => {
+    try {
+      await fetchCurrentMatches({ apiKey: 'private-secret', fetchImpl });
+      assert.fail('expected error');
+    } catch (error) {
+      const result = safeCricketError(error);
+      assert.ok(!JSON.stringify(result).includes('private-secret'));
+      return result;
+    }
+  };
+  assert.equal((await failure(failWith('invalid API key private-secret'))).code, 'INVALID_API_KEY');
+  assert.equal((await failure(failWith('quota exceeded', { hitsToday: 100, hitsLimit: 100 }))).code, 'QUOTA_EXCEEDED');
+  assert.equal((await failure(async () => { throw new Error('private-secret', { cause: { code: 'ENOTFOUND' } }); })).code, 'NETWORK_ENOTFOUND');
+  assert.deepEqual(safeCricketError(new Error('private-secret')), {
+    code: 'UNEXPECTED_ERROR', message: 'Unexpected cricket data processing error.',
+  });
 });

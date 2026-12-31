@@ -1,6 +1,41 @@
 const ENDPOINT = 'https://api.cricapi.com/v1/currentMatches';
 export const CACHE_MS = 20 * 60 * 1000;
 
+class CricketApiError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+// Only expose messages created by this module; never leak request URLs,
+// raw provider error bodies or nested exceptions that could contain a key.
+export function safeCricketError(error) {
+  if (error instanceof CricketApiError) {
+    return { code: error.code, message: error.message };
+  }
+  return { code: 'UNEXPECTED_ERROR', message: 'Unexpected cricket data processing error.' };
+}
+
+const NETWORK_CODES = new Set([
+  'ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT',
+  'SELF_SIGNED_CERT_IN_CHAIN', 'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'CERT_HAS_EXPIRED', 'ERR_TLS_CERT_ALTNAME_INVALID',
+]);
+
+function networkError(error) {
+  const candidates = [error?.cause?.code, error?.code,
+    ...(Array.isArray(error?.cause?.errors) ? error.cause.errors.map((item) => item?.code) : [])];
+  const code = candidates.find((item) => NETWORK_CODES.has(item));
+  if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+    return new CricketApiError('NETWORK_TIMEOUT', 'CricketData request timed out. Check the internet connection.');
+  }
+  return new CricketApiError(code ? 'NETWORK_' + code : 'NETWORK_ERROR',
+    code ? 'Could not reach CricketData (' + code + ').' : 'Could not reach CricketData.');
+}
+
 const string = (value) => typeof value === 'string' ? value.trim() : '';
 const nameKey = (value) => string(value).toLowerCase().replace(/\s+/g, ' ');
 
@@ -101,7 +136,7 @@ export async function fetchCurrentMatches({
   now = () => new Date(),
 } = {}) {
   if (typeof apiKey !== 'string' || !apiKey.trim()) {
-    throw new Error('API_CRIC_CRED is not configured.');
+    throw new CricketApiError('MISSING_API_KEY', 'API_CRIC_CRED is not configured.');
   }
   const url = new URL(ENDPOINT);
   url.searchParams.set('apikey', apiKey.trim());
@@ -113,25 +148,41 @@ export async function fetchCurrentMatches({
       signal: AbortSignal.timeout(15000),
       redirect: 'error',
     });
-  } catch {
-    // Never log the request URL, provider body, or an exception cause;
-    // the provider includes the credential in the URL and may echo it.
-    throw new Error('Could not reach CricketData.');
+  } catch (error) {
+    throw networkError(error);
   }
-  if (!response.ok) throw new Error(`CricketData HTTP status ${response.status}.`);
+  if (!response.ok) {
+    if (response.status === 429) {
+      throw new CricketApiError('QUOTA_EXCEEDED', 'CricketData returned HTTP 429. Check your API quota.');
+    }
+    if ([401, 403].includes(response.status)) {
+      throw new CricketApiError('AUTH_OR_ACCESS_DENIED', 'CricketData denied access (HTTP ' + response.status + '). Check your API key and network.');
+    }
+    throw new CricketApiError('UPSTREAM_HTTP_ERROR', 'CricketData HTTP status ' + response.status + '.');
+  }
   let payload;
   try {
     payload = await response.json();
   } catch {
-    throw new Error('CricketData returned invalid JSON.');
+    throw new CricketApiError('INVALID_JSON', 'CricketData returned invalid JSON.');
   }
   if (payload?.status !== 'success' || !Array.isArray(payload.data)) {
-    throw new Error('CricketData did not return a successful match list. Check your key and quota.');
+    const reason = [payload?.reason, payload?.message, payload?.error].map(string).join(' ');
+    const used = payload?.info?.hitsToday;
+    const limit = payload?.info?.hitsLimit;
+    if ((Number.isInteger(used) && Number.isInteger(limit) && limit > 0 && used >= limit) ||
+        /quota|limit exceeded|hits? limit|too many requests/i.test(reason)) {
+      throw new CricketApiError('QUOTA_EXCEEDED', 'CricketData daily request quota is exhausted.');
+    }
+    if (/invalid.*(?:api.?key|key)|api.?key.*(?:invalid|missing|incorrect)|unauthori[sz]ed/i.test(reason)) {
+      throw new CricketApiError('INVALID_API_KEY', 'CricketData rejected the API key. Re-enter the key from your dashboard.');
+    }
+    throw new CricketApiError('PROVIDER_REJECTED', 'CricketData did not return a successful match list. Check your key and quota.');
   }
   const fetchedAt = now().toISOString();
   const matches = payload.data.map((match) => normalizeMatch(match, fetchedAt)).filter(Boolean);
   if (payload.data.length > 0 && matches.length === 0) {
-    throw new Error('CricketData returned matches in an unexpected format.');
+    throw new CricketApiError('INVALID_MATCH_FORMAT', 'CricketData returned matches in an unexpected format.');
   }
   const safeInteger = (value) => Number.isInteger(value) ? value : null;
   return {

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
-import { createMatchCache, fetchCurrentMatches } from './cricket-api.mjs';
+import { createMatchCache, fetchCurrentMatches, safeCricketError } from './cricket-api.mjs';
 
 export function createCricketServer({ load, ttlMs } = {}) {
   const getMatches = createMatchCache({ load, ttlMs });
@@ -37,8 +37,14 @@ export function createCricketServer({ load, ttlMs } = {}) {
         fetchedAt: snapshot.fetchedAt,
         stale: snapshot.stale,
       }));
-    } catch {
-      res.writeHead(503).end(JSON.stringify({ error: 'Cricket data unavailable.' }));
+    } catch (error) {
+      const detail = safeCricketError(error);
+      console.warn('Cricket proxy: ' + detail.code + ' — ' + detail.message);
+      res.writeHead(503).end(JSON.stringify({
+        error: 'Cricket data unavailable.',
+        code: detail.code,
+        reason: detail.message,
+      }));
     }
   });
 }
