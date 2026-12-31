@@ -6,6 +6,7 @@ import '../../core/utils/date_formatter.dart';
 import '../../core/utils/match_browser.dart';
 import '../../providers/match_provider.dart';
 import '../../widgets/cric_ui.dart';
+import '../../features/local_cricket/screens/local_cricket_screen.dart';
 import '../calendar/match_calendar_screen.dart';
 
 class DashboardScreen extends ConsumerWidget {
@@ -49,6 +50,16 @@ class DashboardScreen extends ConsumerWidget {
         Expanded(child: _OverviewTile(count: results.length, label: 'Results', icon: Icons.check_circle_outline,
           color: colors.primary, onTap: () => onBrowse(MatchFilter.completed))),
       ]),
+      const SizedBox(height: 14),
+      ContentPanel(padding: const EdgeInsets.all(0), child: ListTile(
+        onTap: () => openLocalCricket(context),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        leading: CircleAvatar(backgroundColor: colors.surfaceLight,
+          child: Icon(Icons.groups_outlined, color: colors.primary)),
+        title: const Text('Local cricket', style: TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: const Text('Create teams and manage players'),
+        trailing: const Icon(Icons.chevron_right),
+      )),
       if (featured != null) ...[
         SectionTitle(live.isNotEmpty ? 'Live now' : upcoming.isNotEmpty ? 'Next match' : 'Latest result',
           action: 'All matches', onAction: () => onBrowse(MatchFilter.all)),
