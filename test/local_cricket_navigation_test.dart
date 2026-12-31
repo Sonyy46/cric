@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cric_app/features/local_cricket/data/local_team_repository.dart';
 import 'package:cric_app/features/local_cricket/models/local_team.dart';
 import 'package:cric_app/features/local_cricket/providers/local_team_provider.dart';
@@ -8,15 +9,13 @@ import 'package:cric_app/screens/home/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sembast/sembast_memory.dart';
+
 
 void main() {
   testWidgets('home opens local cricket; create team and add, filter, remove a player', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final factory = newDatabaseFactoryMemory();
-    final repo = LocalTeamRepository(() => factory.openDatabase('roster_ui'));
-    addTearDown(repo.close);
+    final repo = _MemoryRoster();
     await tester.pumpWidget(ProviderScope(
       overrides: [
         matchRepositoryProvider.overrideWithValue(MockMatchRepository()),
@@ -71,5 +70,55 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('No players yet'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    unawaited(repo.close());
   });
+}
+
+ // The database itself is tested on disk in local_team_repository_test.dart.
+ // Use a deterministic stream for widget tests, avoiding IO in Flutter's fake clock.
+class _MemoryRoster extends LocalTeamRepository {
+  _MemoryRoster() : super(() => throw UnimplementedError());
+  List<LocalTeam> _teams = [];
+  final _updates = StreamController<List<LocalTeam>>.broadcast();
+
+  void _emit() => _updates.add(List.unmodifiable(_teams));
+
+  @override
+  Stream<List<LocalTeam>> watchTeams() async* {
+    yield List.unmodifiable(_teams);
+    yield* _updates.stream;
+  }
+
+  @override
+  Future<LocalTeam> createTeam(String name, String shortName) async {
+    final team = LocalTeam(id: 'team', name: name, shortName: shortName);
+    _teams = [..._teams, team];
+    _emit();
+    return team;
+  }
+
+  @override
+  Future<void> savePlayer(String teamId, {
+    String? playerId, required String name, required PlayerRole role, int? jersey,
+    BattingStyle battingStyle = BattingStyle.unspecified,
+    BowlingStyle bowlingStyle = BowlingStyle.unspecified, bool isCaptain = false,
+  }) async {
+    final player = LocalPlayer(id: playerId ?? 'player', name: name, role: role,
+      jersey: jersey, battingStyle: battingStyle, bowlingStyle: bowlingStyle, isCaptain: isCaptain);
+    _teams = [for (final team in _teams)
+      if (team.id == teamId) team.withPlayers([...team.players, player]) else team];
+    _emit();
+  }
+
+  @override
+  Future<void> deletePlayer(String teamId, String playerId) async {
+    _teams = [for (final team in _teams)
+      if (team.id == teamId) team.withPlayers(team.players.where((p) => p.id != playerId)) else team];
+    _emit();
+  }
+
+  @override
+  Future<void> close() => _updates.close();
 }

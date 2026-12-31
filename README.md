@@ -41,7 +41,7 @@ The app keeps up to 300 previously observed completed matches in local storage f
 
 Open **Home → Local cricket → Create team**. Save a team name and short code, then add players with a primary role, optional jersey number, batting/bowling styles and optional captain. Squad composition counts and role filters update automatically. Team and player edits and deletions are available from their action menus.
 
-Teams and players are stored independently of professional matches in a Sembast database (IndexedDB on web, application-support file on native platforms). The feature works offline and does not call CricketData or require Firebase. Data stays on this device/browser origin; use a consistent web port (for example `--web-port=8080`) to see the same saved teams across Flutter web sessions. Clearing site data or uninstalling the app can remove it. Match setup, lineups and manual scoring are a future phase.
+Teams and players are stored independently of professional matches in a Sembast database (IndexedDB on web, application-support file on native platforms). The feature works offline and does not call CricketData or require Firebase. Data stays on this device/browser origin; to retain saved teams across web sessions, run `flutter run -d web-server --web-port=8080` (add the live-data Dart define if needed), then open `http://localhost:8080` in your regular browser profile. Flutter's automatically launched debug Chrome may use a temporary browser profile. Clearing site data or uninstalling the app can remove it. Match setup, lineups and manual scoring are a future phase.
 
 ## Test
 
