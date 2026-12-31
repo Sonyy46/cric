@@ -100,14 +100,17 @@ class _MatchCalendarScreenState extends ConsumerState<MatchCalendarScreen> {
                 _showUndated = false;
               })),
             const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Container(width: 7, height: 7, decoration: BoxDecoration(color: colors.liveRed, shape: BoxShape.circle)),
-              const SizedBox(width: 5),
-              Text('Live match', style: TextStyle(fontSize: 11, color: colors.textMuted)),
-              const SizedBox(width: 14),
-              Container(width: 7, height: 7, decoration: BoxDecoration(color: colors.primary, shape: BoxShape.circle)),
-              const SizedBox(width: 5),
-              Text('Fixtures / results', style: TextStyle(fontSize: 11, color: colors.textMuted)),
+            Wrap(alignment: WrapAlignment.center, spacing: 14, runSpacing: 6, children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 7, height: 7, decoration: BoxDecoration(color: colors.liveRed, shape: BoxShape.circle)),
+                const SizedBox(width: 5),
+                Flexible(child: Text('Live match', style: TextStyle(fontSize: 11, color: colors.textMuted))),
+              ]),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 7, height: 7, decoration: BoxDecoration(color: colors.primary, shape: BoxShape.circle)),
+                const SizedBox(width: 5),
+                Flexible(child: Text('Fixtures / results', style: TextStyle(fontSize: 11, color: colors.textMuted))),
+              ]),
             ]),
           ]),
         ),
