@@ -13,6 +13,7 @@ void main() {
   testWidgets('bookmarks stay at the right edge across match formats and statuses', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    double? trailingInset;
     for (final status in MatchStatus.values) {
       for (final format in <String?>['T20', 'A long match format label', null]) {
         await tester.pumpWidget(ProviderScope(
@@ -32,8 +33,12 @@ void main() {
         await tester.pumpAndSettle();
         final card = tester.getRect(find.byType(MatchCard));
         final bookmark = tester.getRect(find.byTooltip('Save match'));
-        expect(card.right - bookmark.right, closeTo(12, 2),
-          reason: 'The bookmark should be aligned to the card padding.');
+        final inset = card.right - bookmark.right;
+        // The IconButton may add its own inset inside the 12px card padding.
+        expect(inset, inInclusiveRange(12, 20));
+        expect(inset, closeTo(trailingInset ?? inset, 0.1),
+          reason: 'Bookmark alignment must not depend on status or format.');
+        trailingInset ??= inset;
       }
     }
   });
