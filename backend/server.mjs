@@ -1,0 +1,58 @@
+import { createServer } from 'node:http';
+import { pathToFileURL } from 'node:url';
+import { createMatchCache, fetchCurrentMatches } from './cricket-api.mjs';
+
+export function createCricketServer({ load, ttlMs } = {}) {
+  const getMatches = createMatchCache({ load, ttlMs });
+  return createServer(async (req, res) => {
+    // Only local development browser origins are accepted. A production
+    // service should use HTTPS and its own configured origin/authorization.
+    const origin = req.headers.origin;
+    if (origin) {
+      let allowed = false;
+      try {
+        const parsed = new URL(origin);
+        allowed = ['http:', 'https:'].includes(parsed.protocol) &&
+          ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+      } catch {}
+      if (!allowed) {
+        res.writeHead(403).end();
+        return;
+      }
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    if (req.method !== 'GET' || req.url !== '/matches') {
+      res.writeHead(404).end(JSON.stringify({ error: 'Not found' }));
+      return;
+    }
+    try {
+      const snapshot = await getMatches();
+      // Do not expose upstream headers, raw response, API quota, or key.
+      res.writeHead(200).end(JSON.stringify({
+        data: snapshot.data,
+        fetchedAt: snapshot.fetchedAt,
+        stale: snapshot.stale,
+      }));
+    } catch {
+      res.writeHead(503).end(JSON.stringify({ error: 'Cricket data unavailable.' }));
+    }
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const apiKey = process.env.API_CRIC_CRED;
+  if (!apiKey?.trim()) {
+    console.error('Set the API_CRIC_CRED environment variable before starting the server.');
+    process.exitCode = 1;
+  } else {
+    const port = Number(process.env.PORT || 8787);
+    const server = createCricketServer({ load: () => fetchCurrentMatches({ apiKey }) });
+    // Bind loopback only. Android emulator's 10.0.2.2 provides host access.
+    server.listen(port, '127.0.0.1', () => {
+      console.log(`Cricket proxy running at http://127.0.0.1:${port}/matches`);
+    });
+  }
+}
