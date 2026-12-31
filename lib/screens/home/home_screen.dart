@@ -7,7 +7,6 @@ import '../../models/match_model.dart';
 import '../../providers/match_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../widgets/empty_matches_widget.dart';
-import '../../widgets/live_badge.dart';
 import '../../widgets/tournament_section.dart';
 import '../match_details/match_details_screen.dart';
 
@@ -107,7 +106,7 @@ class HomeScreen extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: Text(
-                'CricketData • ${DateFormatter.formatUpdatedAt(matchState.matches.first.updatedAt)} • Scores may be delayed',
+                'CricketData • ${matchState.matches.length} matches • ${DateFormatter.formatUpdatedAt(matchState.matches.first.updatedAt)}',
                 style: GoogleFonts.outfit(color: colors.textMuted, fontSize: 11),
               ),
             ),
@@ -132,53 +131,53 @@ class HomeScreen extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       color: colors.surface,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: MatchFilter.values.map((filter) {
-            final isSelected = filter == currentFilter;
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilterChip(
-                label: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (filter == MatchFilter.live) ...[
-                      const LiveBadge(isAnimated: true),
-                      const SizedBox(width: 6),
-                    ],
-                    Text(
-                      filter.label,
-                      style: GoogleFonts.outfit(
-                        color: isSelected
-                            ? colors.onAccent
-                            : colors.textSecondary,
-                        fontWeight:
-                            isSelected ? FontWeight.bold : FontWeight.w500,
-                        fontSize: 13,
-                      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: MatchFilter.values.map((filter) {
+          final isSelected = filter == currentFilter;
+          return FilterChip(
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (filter == MatchFilter.live) ...[
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isSelected ? colors.onAccent : colors.liveRed,
                     ),
-                  ],
-                ),
-                selected: isSelected,
-                selectedColor: colors.accent,
-                backgroundColor: colors.surfaceLight,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  side: BorderSide(
-                    color: isSelected ? colors.accent : colors.border,
+                  ),
+                  const SizedBox(width: 5),
+                ],
+                Text(
+                  filter.label,
+                  style: GoogleFonts.outfit(
+                    color: isSelected ? colors.onAccent : colors.textSecondary,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    fontSize: 12,
                   ),
                 ),
-                showCheckmark: false,
-                onSelected: (selected) {
-                  if (selected) {
-                    ref.read(matchStateProvider.notifier).setFilter(filter);
-                  }
-                },
-              ),
-            );
-          }).toList(),
-        ),
+              ],
+            ),
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            selected: isSelected,
+            selectedColor: colors.accent,
+            backgroundColor: colors.surfaceLight,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: isSelected ? colors.accent : colors.border),
+            ),
+            showCheckmark: false,
+            onSelected: (selected) {
+              if (selected) {
+                ref.read(matchStateProvider.notifier).setFilter(filter);
+              }
+            },
+          );
+        }).toList(),
       ),
     );
   }
@@ -204,9 +203,11 @@ class HomeScreen extends ConsumerWidget {
     }
 
     if (groupedMatches.isEmpty) {
-      final message = state.filter == MatchFilter.live
-          ? 'No live matches right now.'
-          : 'No matches found for ${state.filter.label} filter.';
+      final message = state.matches.isEmpty && !ref.read(isMockDataProvider)
+          ? 'The cricket data server returned no matches.'
+          : state.filter == MatchFilter.live
+              ? 'No live matches right now.'
+              : 'No matches found for ${state.filter.label} filter.';
       return EmptyMatchesWidget(
         message: message,
         onRefresh: () => ref.read(matchStateProvider.notifier).refresh(),

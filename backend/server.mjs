@@ -56,7 +56,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = 1;
   } else {
     const port = Number(process.env.PORT || 8787);
-    const server = createCricketServer({ load: () => fetchCurrentMatches({ apiKey }) });
+    const server = createCricketServer({ load: async () => {
+      const snapshot = await fetchCurrentMatches({ apiKey });
+      console.log('Fetched ' + snapshot.data.length + ' matches from CricketData.');
+      return snapshot;
+    } });
     // Bind loopback only. Android emulator's 10.0.2.2 provides host access.
     server.listen(port, '127.0.0.1', () => {
       console.log(`Cricket proxy running at http://127.0.0.1:${port}/matches`);
