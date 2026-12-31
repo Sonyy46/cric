@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import '../models/match_model.dart';
-import '../repositories/firestore_match_repository.dart';
+import '../repositories/cricket_http_repository.dart';
 import '../repositories/match_repository.dart';
 import '../repositories/mock_match_repository.dart';
 
@@ -68,63 +71,82 @@ class MatchState {
   }
 }
 
-/// Provider for the abstract MatchRepository.
-///
-/// Phase 1 (Active): Uses [MockMatchRepository] for offline local mock data.
-/// Phase 2 (Commented): Swap to [FirestoreMatchRepository] when Firebase is configured.
-final matchRepositoryProvider = Provider<MatchRepository>((ref) {
-  return MockMatchRepository();
-  // return FirestoreMatchRepository(); // Phase 2 (Uncomment when Firebase project is linked)
+/// Only a server URL (not an API key) is passed to Flutter.
+final cricketProxyUrlProvider = Provider<String>((ref) {
+  return const String.fromEnvironment('CRICKET_API_BASE_URL').trim();
 });
 
-/// Riverpod Notifier for managing match state and filter
+final isMockDataProvider = Provider<bool>((ref) {
+  return ref.watch(cricketProxyUrlProvider).isEmpty;
+});
+
+/// Use the real-data proxy whenever its URL is configured. Keep the explicit
+/// mock mode for offline development and existing tests.
+final matchRepositoryProvider = Provider<MatchRepository>((ref) {
+  final url = ref.watch(cricketProxyUrlProvider);
+  if (url.isEmpty) return MockMatchRepository();
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return CricketHttpRepository(baseUrl: url, client: client);
+});
+
+/// Riverpod Notifier for managing match state and filters.
 class MatchNotifier extends Notifier<MatchState> {
+  int _generation = 0;
+
   @override
   MatchState build() {
-    // Subscribe to watchMatches realtime stream
-    _subscribeToStream();
+    final repository = ref.watch(matchRepositoryProvider);
+    final generation = ++_generation;
+    StreamSubscription<List<MatchModel>>? subscription;
+
+    ref.onDispose(() {
+      if (_generation == generation) _generation++;
+      unawaited(subscription?.cancel());
+    });
+
+    // Start after build returns, so even a synchronous stream error cannot
+    // access state before the Notifier is initialized.
+    unawaited(Future<void>.microtask(() {
+      if (generation != _generation) return;
+      try {
+        subscription = repository.watchMatches().listen(
+          (matches) {
+            if (generation != _generation) return;
+            state = state.copyWith(matches: matches, isLoading: false, error: null);
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (generation != _generation) return;
+            state = state.copyWith(
+              isLoading: false,
+              error: 'Failed to load matches: $error',
+            );
+          },
+        );
+      } catch (error) {
+        if (generation != _generation) return;
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Failed to load matches: $error',
+        );
+      }
+    }));
     return const MatchState(isLoading: true);
   }
 
-  void _subscribeToStream() {
-    try {
-      final repository = ref.read(matchRepositoryProvider);
-      repository.watchMatches().listen(
-        (matches) {
-          state = state.copyWith(
-            matches: matches,
-            isLoading: false,
-            error: null,
-          );
-        },
-        onError: (e) {
-          state = state.copyWith(
-            isLoading: false,
-            error: 'Failed to load matches: ${e.toString()}',
-          );
-        },
-      );
-    } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: 'Failed to load matches: ${e.toString()}',
-      );
-    }
-  }
-
   Future<void> fetchMatches() async {
+    final generation = _generation;
     state = state.copyWith(isLoading: true, error: null);
     try {
       final repository = ref.read(matchRepositoryProvider);
       final matches = await repository.getMatches();
+      if (generation != _generation) return;
+      state = state.copyWith(matches: matches, isLoading: false);
+    } catch (error) {
+      if (generation != _generation) return;
       state = state.copyWith(
-        matches: matches,
         isLoading: false,
-      );
-    } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: 'Failed to load matches: ${e.toString()}',
+        error: 'Failed to load matches: $error',
       );
     }
   }

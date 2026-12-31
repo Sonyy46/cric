@@ -21,6 +21,7 @@ class MatchDetailsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
     final matchState = ref.watch(matchStateProvider);
+    final isMock = ref.watch(isMockDataProvider);
     final match = matchState.matches.firstWhere(
       (m) => m.matchId == matchId,
       orElse: () => MatchModel(
@@ -54,7 +55,7 @@ class MatchDetailsScreen extends ConsumerWidget {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // Phase 1 Mock Data Warning Banner
+            // Identify the actual source; never describe mock data as live.
             Container(
               width: double.infinity,
               color: colors.accent.withOpacity(0.15),
@@ -67,7 +68,9 @@ class MatchDetailsScreen extends ConsumerWidget {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      'PHASE 1 DEMO MODE — Mock Cricket Scorecard',
+                      isMock
+                          ? 'PHASE 1 DEMO MODE — Mock Cricket Scorecard'
+                          : 'CricketData scores may be delayed',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.outfit(
                         color: colors.accent,
@@ -305,7 +308,7 @@ class MatchDetailsScreen extends ConsumerWidget {
           _buildInfoRow(context, 'Series', match.seriesName),
           _buildInfoRow(context, 'Venue', match.venue ?? 'N/A'),
           _buildInfoRow(context, 'Match Date', DateFormatter.formatMatchTime(match.matchDate)),
-          _buildInfoRow(context, 'Last Updated', DateFormatter.formatUpdatedAt(match.updatedAt)),
+          _buildInfoRow(context, 'Last fetched', DateFormatter.formatUpdatedAt(match.updatedAt)),
         ],
       ),
     );

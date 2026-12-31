@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/utils/date_formatter.dart';
 import '../../models/match_model.dart';
 import '../../providers/match_provider.dart';
 import '../../providers/theme_provider.dart';
@@ -17,6 +18,7 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
     final matchState = ref.watch(matchStateProvider);
+    final isMock = ref.watch(isMockDataProvider);
     final themeMode = ref.watch(themeModeProvider);
     final groupedMatches = matchState.groupedByTournament;
 
@@ -51,7 +53,7 @@ class HomeScreen extends ConsumerWidget {
                 border: Border.all(color: colors.accent.withOpacity(0.5)),
               ),
               child: Text(
-                'MOCK DATA',
+                isMock ? 'MOCK DATA' : 'API DATA',
                 style: GoogleFonts.outfit(
                   color: colors.accent,
                   fontSize: 9,
@@ -101,6 +103,14 @@ class HomeScreen extends ConsumerWidget {
         children: [
           // Filter Chips Bar
           _buildFilterBar(context, ref, matchState.filter),
+          if (!isMock && matchState.matches.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Text(
+                'CricketData • ${DateFormatter.formatUpdatedAt(matchState.matches.first.updatedAt)} • Scores may be delayed',
+                style: GoogleFonts.outfit(color: colors.textMuted, fontSize: 11),
+              ),
+            ),
 
           // Main Match List Area
           Expanded(

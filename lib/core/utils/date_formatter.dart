@@ -3,12 +3,12 @@ import 'package:intl/intl.dart';
 class DateFormatter {
   static String formatMatchTime(DateTime? dateTime) {
     if (dateTime == null) return 'TBD';
-    return DateFormat('EEE, d MMM • h:mm a').format(dateTime);
+    return DateFormat('EEE, d MMM • h:mm a').format(dateTime.toLocal());
   }
 
   static String formatShortTime(DateTime? dateTime) {
     if (dateTime == null) return '';
-    return DateFormat('h:mm a').format(dateTime);
+    return DateFormat('h:mm a').format(dateTime.toLocal());
   }
 
   static String formatUpdatedAt(DateTime? dateTime) {
@@ -19,7 +19,7 @@ class DateFormatter {
     } else if (difference.inMinutes < 60) {
       return 'Updated ${difference.inMinutes}m ago';
     } else {
-      return 'Updated ${DateFormat('h:mm a').format(dateTime)}';
+      return 'Updated ${DateFormat('d MMM, h:mm a').format(dateTime.toLocal())}';
     }
   }
 }

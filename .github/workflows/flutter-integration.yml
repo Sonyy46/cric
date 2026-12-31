@@ -1,0 +1,39 @@
+name: Flutter integration tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'test/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/flutter-integration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flutter-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Flutter stable
+        uses: actions/checkout@v4
+        with:
+          repository: flutter/flutter
+          ref: stable
+          path: .flutter-sdk
+          persist-credentials: false
+      - name: Add Flutter to PATH
+        run: echo "$GITHUB_WORKSPACE/.flutter-sdk/bin" >> "$GITHUB_PATH"
+      - name: Resolve packages
+        run: |
+          flutter --version
+          flutter pub get
+      - name: Test cricket repository and theme state
+        run: flutter test test/cricket_http_repository_test.dart test/theme_provider_test.dart
