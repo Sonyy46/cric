@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/date_formatter.dart';
 import '../../core/utils/match_browser.dart';
-import '../../models/match_model.dart';
 import '../../providers/match_provider.dart';
 import '../../widgets/cric_ui.dart';
 import '../calendar/match_calendar_screen.dart';

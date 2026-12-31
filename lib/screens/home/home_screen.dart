@@ -86,7 +86,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         backgroundColor: colors.surface,
         indicatorColor: colors.primary.withValues(alpha: .16),
         selectedIndex: _index,
-        onDestinationSelected: (index) => setState(() => _index = index),
+        onDestinationSelected: (index) {
+          FocusManager.instance.primaryFocus?.unfocus();
+          setState(() => _index = index);
+        },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month_rounded), label: 'Matches'),

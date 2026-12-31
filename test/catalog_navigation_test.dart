@@ -2,6 +2,7 @@
 import 'package:cric_app/providers/match_provider.dart';
 import 'package:cric_app/repositories/mock_match_repository.dart';
 import 'package:cric_app/screens/home/home_screen.dart';
+import 'package:cric_app/screens/explore/explore_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,11 +19,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Explore'));
+    await tester.tap(find.text('Explore').hitTestable());
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'India');
+    expect(find.text('Discover cricket').hitTestable(), findsOneWidget);
+    final search = find.descendant(of: find.byType(ExploreScreen), matching: find.byType(TextField));
+    await tester.enterText(search, 'India');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('India').first);
+    final india = find.widgetWithText(ListTile, 'India').hitTestable();
+    expect(india, findsOneWidget);
+    await tester.tap(india);
     await tester.pumpAndSettle();
     expect(find.text('Team profile'), findsOneWidget);
     expect(find.text('Match history'), findsOneWidget);
@@ -36,9 +41,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Home'));
+    await tester.tap(find.text('Home').hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Match calendar'));
+    await tester.tap(find.byTooltip('Match calendar').hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('Match calendar'), findsOneWidget);
     await tester.tap(find.text('Today'));
